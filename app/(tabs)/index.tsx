@@ -1,22 +1,46 @@
-import { StyleSheet, Text } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { router } from "expo-router";
+import { signOut } from "firebase/auth";
+import { Pressable, Text, View } from "react-native";
+import { auth } from "../../firebase";
+
+
 
 export default function HomeScreen() {
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      router.replace("/login");
+    } catch (error) {
+      console.log("Logout error:", error);
+    }
+  };
+
   return (
-    <SafeAreaView style={styles.container}>
-      <Text style={styles.text}>Welcome to Nativewind!</Text>
-    </SafeAreaView>
+    <View
+      style={{
+        flex: 1,
+        justifyContent: "center",
+        alignItems: "center",
+        gap: 20,
+      }}
+    >
+      <Text style={{ fontSize: 24, fontWeight: "bold" }}>
+        Welcome 🎉 You are logged in
+      </Text>
+
+      <Pressable
+        onPress={handleLogout}
+        style={{
+          backgroundColor: "#ef4444",
+          paddingVertical: 12,
+          paddingHorizontal: 24,
+          borderRadius: 6,
+        }}
+      >
+        <Text style={{ color: "white", fontWeight: "bold" }}>
+          Logout
+        </Text>
+      </Pressable>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  text: {
-    fontSize: 18,
-    fontWeight: "600",
-  },
-});
