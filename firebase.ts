@@ -1,5 +1,19 @@
-import { getApp, getApps, initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+// firebase.ts
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getApp, getApps, initializeApp } from 'firebase/app';
+import {
+  createUserWithEmailAndPassword,
+  getAuth,
+  getReactNativePersistence,
+  initializeAuth,
+  signInWithEmailAndPassword,
+  signOut,
+  type Auth,
+  type AuthError,
+  type UserCredential
+} from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
 
 const firebaseConfig = {
   apiKey: "AIzaSyDSBG7jfqwZclMtL-4qalSRraUyGhDFbe8",
@@ -10,8 +24,27 @@ const firebaseConfig = {
   appId: "1:526654090180:web:f787bf63bd715c4eef5291",
 };
 
-// ✅ Prevent re-initialization (fixes Expo Router + SSR issues)
+// Initialize Firebase
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
-// ✅ Firebase Auth (ONLY what we need for now)
-export const auth = getAuth(app);
+// Initialize Auth with persistence
+let auth: Auth;
+
+try {
+  auth = initializeAuth(app, {
+    persistence: getReactNativePersistence(AsyncStorage)
+  });
+} catch (error) {
+  auth = getAuth(app);
+}
+
+// Initialize other Firebase services
+const db = getFirestore(app);
+const storage = getStorage(app);
+
+export {
+  auth, createUserWithEmailAndPassword, db, signInWithEmailAndPassword,
+  signOut, storage
+};
+
+  export type { Auth, AuthError, UserCredential };
