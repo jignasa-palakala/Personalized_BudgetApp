@@ -1,10 +1,16 @@
-import { Stack } from 'expo-router';
-import { TransactionProvider } from '../contexts/TransactionContext';
+import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import React from "react";
+import { View } from "react-native";
+import { TransactionProvider } from "../contexts/TransactionContext"; // ← SIMPLE PATH
 
-export default function RootLayout() {
+export default function Layout() {
   return (
     <TransactionProvider>
-      <Stack screenOptions={{ headerShown: false }} />
+      <View style={{ flex: 1 }}>
+        <StatusBar style="auto" />
+        <Stack screenOptions={{ headerShown: false }} />
+      </View>
     </TransactionProvider>
   );
 }

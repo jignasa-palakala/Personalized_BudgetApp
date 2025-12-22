@@ -1,36 +1,35 @@
-import { useTransactions } from '@/contexts/TransactionContext';
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { useMemo, useState } from "react";
 import {
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
-} from 'react-native';
-import { VictoryPie } from 'victory';
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { VictoryPie } from "victory-native";
+import { useTransactions } from "../../contexts/TransactionContext";
 
 /* ================= CATEGORY META ================= */
-
 const CATEGORY_META: Record<
   string,
   { label: string; icon: keyof typeof Ionicons.glyphMap; color: string }
 > = {
-  food: { label: 'Food', icon: 'restaurant', color: '#F6C453' },
-  shopping: { label: 'Shopping', icon: 'cart', color: '#EF4444' },
-  rent: { label: 'Rent', icon: 'home', color: '#22C55E' },
-  healthcare: { label: 'Healthcare', icon: 'medkit', color: '#3B82F6' },
-  travel: { label: 'Travel', icon: 'airplane', color: '#38BDF8' },
-  personal: { label: 'Personal', icon: 'person', color: '#EC4899' },
-  education: { label: 'Education', icon: 'school', color: '#8B5CF6' },
+  food: { label: "Food", icon: "restaurant", color: "#F6C453" },
+  shopping: { label: "Shopping", icon: "cart", color: "#EF4444" },
+  rent: { label: "Rent", icon: "home", color: "#22C55E" },
+  healthcare: { label: "Healthcare", icon: "medkit", color: "#3B82F6" },
+  travel: { label: "Travel", icon: "airplane", color: "#38BDF8" },
+  personal: { label: "Personal", icon: "person", color: "#EC4899" },
+  education: { label: "Education", icon: "school", color: "#8B5CF6" },
   entertainment: {
-    label: 'Entertainment',
-    icon: 'game-controller',
-    color: '#F97316',
+    label: "Entertainment",
+    icon: "game-controller",
+    color: "#F97316",
   },
-  utilities: { label: 'Utilities', icon: 'flash', color: '#14B8A6' },
-  others: { label: 'Others', icon: 'cube', color: '#9CA3AF' },
+  utilities: { label: "Utilities", icon: "flash", color: "#14B8A6" },
+  others: { label: "Others", icon: "cube", color: "#9CA3AF" },
 };
 
 export default function Charts() {
@@ -42,22 +41,22 @@ export default function Charts() {
   const [year, setYear] = useState(today.getFullYear());
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
-  const monthName = new Date(year, month).toLocaleString('default', {
-    month: 'long',
+  const monthName = new Date(year, month).toLocaleString("default", {
+    month: "long",
   });
 
   const goPrevMonth = () => {
     if (month === 0) {
       setMonth(11);
-      setYear(y => y - 1);
-    } else setMonth(m => m - 1);
+      setYear((y) => y - 1);
+    } else setMonth((m) => m - 1);
   };
 
   const goNextMonth = () => {
     if (month === 11) {
       setMonth(0);
-      setYear(y => y + 1);
-    } else setMonth(m => m + 1);
+      setYear((y) => y + 1);
+    } else setMonth((m) => m + 1);
   };
 
   /* ================= DATA ================= */
@@ -66,26 +65,34 @@ export default function Charts() {
     const totals: Record<string, number> = {};
     let total = 0;
 
-    transactions.forEach(t => {
-      const d = new Date(t.date);
-      if (
-        t.type === 'Expense' &&
-        d.getMonth() === month &&
-        d.getFullYear() === year
-      ) {
-        const key = t.category.toLowerCase();
-        totals[key] = (totals[key] || 0) + t.amount;
-        total += t.amount;
-      }
+    transactions.forEach((t) => {
+      try {
+        // Fix type case issues
+        const type = String(t.type).toLowerCase();
+
+        if (type !== "expense") return;
+
+        // Fix date parsing (supports ISO & timestamp)
+        const d =
+          typeof t.date === "number" ? new Date(t.date) : new Date(t.date);
+
+        if (d.getMonth() !== month || d.getFullYear() !== year) return;
+
+        const key = t.category?.toLowerCase() || "others";
+        const amount = Number(t.amount) || 0;
+
+        totals[key] = (totals[key] || 0) + amount;
+        total += amount;
+      } catch {}
     });
 
-    const data = Object.entries(totals).map(([k, v]) => ({
-      x: CATEGORY_META[k]?.label || 'Others',
+    const chartData = Object.entries(totals).map(([k, v]) => ({
+      x: CATEGORY_META[k]?.label || "Others",
       y: v,
       key: k,
     }));
 
-    return { data, totalExpense: total };
+    return { data: chartData, totalExpense: total };
   }, [transactions, month, year]);
 
   return (
@@ -131,18 +138,18 @@ export default function Charts() {
               labelRadius={110}
               style={{
                 labels: {
-                  fill: '#374151',
+                  fill: "#374151",
                   fontSize: 12,
-                  fontWeight: '600',
+                  fontWeight: "600",
                 },
                 data: {
                   fill: (args: any) =>
-                    CATEGORY_META[args.datum.key]?.color || '#9CA3AF',
+                    CATEGORY_META[args.datum.key]?.color || "#9CA3AF",
                 },
               }}
               events={[
                 {
-                  target: 'data',
+                  target: "data",
                   eventHandlers: {
                     onPressIn: (_evt: any, props: any) => {
                       setActiveIndex(props.index);
@@ -200,80 +207,79 @@ export default function Charts() {
 }
 
 /* ================= STYLES ================= */
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F6FA',
+    backgroundColor: "#F5F6FA",
     padding: 16,
   },
 
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 12,
   },
 
   headerTitle: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: "600",
   },
 
   monthRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
     gap: 12,
     marginBottom: 16,
   },
 
   monthText: {
-    fontWeight: '600',
+    fontWeight: "600",
     fontSize: 14,
   },
 
   pieCard: {
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderRadius: 24,
     paddingVertical: 24,
-    alignItems: 'center',
+    alignItems: "center",
     marginBottom: 20,
   },
 
   centerText: {
-    position: 'absolute',
-    alignItems: 'center',
+    position: "absolute",
+    alignItems: "center",
   },
 
   centerLabel: {
     fontSize: 12,
-    color: '#6B7280',
+    color: "#6B7280",
   },
 
   centerAmount: {
     fontSize: 20,
-    fontWeight: '700',
+    fontWeight: "700",
   },
 
   row: {
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderRadius: 16,
     padding: 14,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 10,
   },
 
   rowActive: {
     borderWidth: 2,
-    borderColor: '#6366F1',
+    borderColor: "#6366F1",
   },
 
   rowLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 12,
   },
 
@@ -281,16 +287,16 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
 
   catName: {
-    fontWeight: '600',
+    fontWeight: "600",
   },
 
   amount: {
-    fontWeight: '600',
-    color: '#EF4444',
+    fontWeight: "600",
+    color: "#EF4444",
   },
 });

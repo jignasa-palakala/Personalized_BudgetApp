@@ -1,31 +1,31 @@
 // signup.tsx
-import { darkColors, lightColors } from "@/constants/colors";
-import {
-  auth,
-  createUserWithEmailAndPassword,
-  db,
-  signInWithEmailAndPassword
-} from "@/firebase";
-import { useColorScheme } from "@/hooks/use-color-scheme";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from "expo-router";
 import { doc, setDoc } from 'firebase/firestore';
 import { useState } from 'react';
 import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View
+    ActivityIndicator,
+    KeyboardAvoidingView,
+    Platform,
+    Pressable,
+    SafeAreaView,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View
 } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { darkColors, lightColors } from "../constants/colors";
+import {
+    auth,
+    createUserWithEmailAndPassword,
+    db,
+    signInWithEmailAndPassword
+} from "../firebase";
+import { useColorScheme } from "../hooks/use-color-scheme";
 
 export default function SignupScreen() {
   const [name, setName] = useState("");

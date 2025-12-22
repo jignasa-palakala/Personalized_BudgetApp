@@ -1,115 +1,335 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { useTransactions } from '../contexts/TransactionContext';
+import { Ionicons } from "@expo/vector-icons";
+import DateTimePicker from "@react-native-community/datetimepicker";
+import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
+import React, { useRef, useState } from "react";
+import {
+  Animated,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
-export default function AddTransaction() {
-  const { addTransaction } = useTransactions();
+import { darkColors, lightColors } from "@/constants/colors";
+import { useTransactions } from "@/contexts/TransactionContext";
+import { auth, db } from "@/firebase";
+import { useColorScheme } from "@/hooks/use-color-scheme";
+import { addDoc, collection } from "firebase/firestore";
 
-  const [type, setType] = useState<'Expense' | 'Income' | 'Transfer'>('Expense');
-  const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState('');
-  const [account, setAccount] = useState<'Cash' | 'Card'>('Cash');
-  const [note, setNote] = useState('');
+/* ================= DROPDOWNS ================= */
+const categories = [
+  "Food",
+  "Shopping",
+  "Rent",
+  "Healthcare",
+  "Travel",
+  "Personal",
+  "Education",
+  "Entertainment",
+  "Utilities",
+  "Others",
+];
 
-  const saveTransaction = () => {
-    if (!amount || !category) return;
+const accounts = ["Cash", "Bank", "Card", "Wallet"];
 
-    addTransaction({
-      id: Date.now().toString(),
-      type,
-      amount: Number(amount),
-      category,
-      account,
-      date: new Date().toISOString(),
-      note,
-    });
-
-    router.back();
-  };
+/* ================= ANIMATED BUTTON ================= */
+function AnimatedButton({ children, onPress, style }: any) {
+  const scale = useRef(new Animated.Value(1)).current;
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.header}>Add Transaction</Text>
-
-      <Text style={styles.label}>Transaction Type</Text>
-      <View style={styles.row}>
-        {['Expense', 'Income', 'Transfer'].map(t => (
-          <TouchableOpacity
-            key={t}
-            style={[styles.chip, type === t && styles.activeChip]}
-            onPress={() => setType(t as any)}
-          >
-            <Text>{t}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      <Text style={styles.label}>Amount</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="eg: 250"
-        keyboardType="numeric"
-        value={amount}
-        onChangeText={setAmount}
-      />
-
-      <Text style={styles.label}>Category</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="eg: Food, Shopping"
-        value={category}
-        onChangeText={setCategory}
-      />
-
-      <Text style={styles.label}>Account / Wallet</Text>
-      <TouchableOpacity
-        style={styles.input}
-        onPress={() => setAccount(account === 'Cash' ? 'Card' : 'Cash')}
+    <Animated.View style={{ transform: [{ scale }] }}>
+      <Pressable
+        onPressIn={() =>
+          Animated.spring(scale, { toValue: 0.96, useNativeDriver: true }).start()
+        }
+        onPressOut={() =>
+          Animated.spring(scale, { toValue: 1, useNativeDriver: true }).start()
+        }
+        onPress={onPress}
+        style={style}
       >
-        <Text>{account}</Text>
-      </TouchableOpacity>
-
-      <Text style={styles.label}>Notes</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="eg: Dinner, Uber"
-        value={note}
-        onChangeText={setNote}
-      />
-
-      <TouchableOpacity style={styles.saveBtn} onPress={saveTransaction}>
-        <Text style={styles.saveText}>Save Transaction</Text>
-      </TouchableOpacity>
-    </View>
+        {children}
+      </Pressable>
+    </Animated.View>
   );
 }
 
+/* ================= MAIN ================= */
+export default function AddTransaction() {
+  const scheme = useColorScheme();
+  const colors = scheme === "dark" ? darkColors : lightColors;
+
+  const { addTransaction } = useTransactions();
+
+  const [amount, setAmount] = useState("");
+  const [type, setType] = useState<"Expense" | "Income" | "Transfer">("Expense");
+  const [category, setCategory] = useState("Food");
+  const [account, setAccount] = useState("Cash");
+  const [note, setNote] = useState("");
+  const [date, setDate] = useState(new Date());
+
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [showAccountModal, setShowAccountModal] = useState(false);
+  const [showDate, setShowDate] = useState(false);
+
+  const [loading, setLoading] = useState(false);
+
+  /* ================= SAVE (Optimistic + Firebase) ================= */
+  const saveTransaction = async () => {
+    if (!amount) return;
+
+    const data = {
+      amount: Number(amount),
+      type,
+      category,
+      account,
+      note,
+      date: date.getTime(),
+      createdAt: Date.now(),
+    };
+
+    try {
+      setLoading(true);
+
+      // 🔥 Instant update to Dashboard
+      addTransaction({
+        id: Math.random().toString(),
+        ...data,
+      });
+
+      // 🔥 Save to firestore in background (no waiting)
+      addDoc(
+        collection(db, "users", auth.currentUser!.uid, "transactions"),
+        data
+      ).catch((e) => console.log("Firestore Save Failed:", e));
+
+      // 🔥 Back instantly
+      router.replace("/(tabs)");
+
+    } catch (e) {
+      console.log("Transaction save error:", e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /* ================= POPUP LIST ================= */
+  const ListModal = ({ title, list, onSelect, onClose }: any) => {
+    const slide = useRef(new Animated.Value(300)).current;
+
+    Animated.spring(slide, {
+      toValue: 0,
+      useNativeDriver: true,
+    }).start();
+
+    return (
+      <View style={styles.modalOverlay}>
+        <Animated.View
+          style={[
+            styles.modalBox,
+            { backgroundColor: colors.card, borderColor: colors.border, transform: [{ translateY: slide }] },
+          ]}
+        >
+          <View style={{ alignItems: "center", marginBottom: 10 }}>
+            <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
+          </View>
+
+          <Text style={[styles.modalTitle, { color: colors.text }]}>{title}</Text>
+
+          <ScrollView style={{ maxHeight: 300 }}>
+            {list.map((v: string) => (
+              <Pressable
+                key={v}
+                style={({ pressed }) => [
+                  styles.modalItem,
+                  { backgroundColor: pressed ? colors.inputBackground : "transparent" },
+                ]}
+                onPress={() => {
+                  onSelect(v);
+                  onClose();
+                }}
+              >
+                <Text style={{ color: colors.text }}>{v}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+
+          <LinearGradient colors={["#ff6a88", "#ff9a44"]} style={styles.cancelBtn}>
+            <AnimatedButton onPress={onClose}>
+              <Text style={styles.cancelText}>Close</Text>
+            </AnimatedButton>
+          </LinearGradient>
+        </Animated.View>
+      </View>
+    );
+  };
+
+  return (
+    <LinearGradient
+      colors={scheme === "dark" ? ["#0F172A", "#1F2937"] : ["#F0F9FF", "#ECFEFF"]}
+      style={{ flex: 1 }}
+    >
+      <SafeAreaView style={styles.container}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={{ flex: 1 }}
+        >
+          <ScrollView showsVerticalScrollIndicator={false}>
+            {/* HEADER */}
+            <View style={styles.header}>
+              <Pressable onPress={() => router.back()}>
+                <Ionicons name="arrow-back" size={28} color={colors.text} />
+              </Pressable>
+              <Text style={[styles.headerTitle, { color: colors.text }]}>Add Transaction</Text>
+              <Ionicons name="sparkles-outline" size={22} color={colors.text} />
+            </View>
+
+            {/* CARD */}
+            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              
+              {/* TYPE */}
+              <View style={styles.typeRow}>
+                {["Expense", "Income", "Transfer"].map((t) => (
+                  <AnimatedButton
+                    key={t}
+                    onPress={() => setType(t as any)}
+                    style={[
+                      styles.typeBtn,
+                      {
+                        backgroundColor:
+                          type === t
+                            ? t === "Expense"
+                              ? "#FEE2E2"
+                              : t === "Income"
+                              ? "#DCFCE7"
+                              : "#E0E7FF"
+                            : "transparent",
+                      },
+                    ]}
+                  >
+                    <Text style={{ fontWeight: "900" }}>{t}</Text>
+                  </AnimatedButton>
+                ))}
+              </View>
+
+              {/* AMOUNT */}
+              <Text style={[styles.label, { color: colors.text }]}>Amount</Text>
+              <View style={[styles.amountBox, { backgroundColor: colors.inputBackground }]}>
+                <TextInput
+                  keyboardType="numeric"
+                  placeholder="0.00"
+                  value={amount}
+                  onChangeText={setAmount}
+                  style={{ flex: 1, fontSize: 18, color: colors.text }}
+                />
+                <Text style={{ fontSize: 18, color: colors.text }}>₹</Text>
+              </View>
+
+              {/* CATEGORY */}
+              <Dropdown label="Category" value={category} onPress={() => setShowCategoryModal(true)} colors={colors} />
+
+              {/* ACCOUNT */}
+              <Dropdown label="Account / Wallet" value={account} onPress={() => setShowAccountModal(true)} colors={colors} icon />
+
+              {/* DATE */}
+              <Dropdown label="Date" value={date.toDateString()} onPress={() => setShowDate(true)} colors={colors} />
+
+              {showDate && (
+                <DateTimePicker
+                  value={date}
+                  mode="date"
+                  onChange={(e, selected) => {
+                    setShowDate(false);
+                    if (selected) setDate(selected);
+                  }}
+                />
+              )}
+
+              {/* NOTES */}
+              <Text style={[styles.label, { color: colors.text }]}>Notes</Text>
+              <View style={[styles.notesBox, { backgroundColor: colors.inputBackground }]}>
+                <TextInput
+                  value={note}
+                  onChangeText={setNote}
+                  placeholder="e.g. Dinner, Uber Ride..."
+                  multiline
+                  style={{ color: colors.text }}
+                />
+              </View>
+
+              {/* SAVE */}
+              <LinearGradient colors={["#064E3B", "#6EE7B7"]} style={styles.saveBtn}>
+                <AnimatedButton onPress={saveTransaction}>
+                  <Text style={styles.saveText}>
+                    {loading ? "Saving..." : "Save Transaction"}
+                  </Text>
+                </AnimatedButton>
+              </LinearGradient>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+
+        {/* POPUPS */}
+        {showCategoryModal && (
+          <ListModal title="Select Category" list={categories} onSelect={setCategory} onClose={() => setShowCategoryModal(false)} />
+        )}
+
+        {showAccountModal && (
+          <ListModal title="Select Account" list={accounts} onSelect={setAccount} onClose={() => setShowAccountModal(false)} />
+        )}
+      </SafeAreaView>
+    </LinearGradient>
+  );
+}
+
+/* ================= SMALL DROPDOWN ================= */
+const Dropdown = ({ label, value, onPress, colors, icon }: any) => (
+  <View style={{ marginTop: 16 }}>
+    <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+
+    <AnimatedButton onPress={onPress} style={[styles.dropBox, { backgroundColor: colors.inputBackground }]}>
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <Text style={{ flex: 1, color: colors.text }}>{value}</Text>
+        {icon && <Ionicons name="wallet-outline" size={20} color={colors.text} />}
+      </View>
+    </AnimatedButton>
+  </View>
+);
+
+/* ================= STYLES ================= */
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20, backgroundColor: '#0F172A' },
-  header: { color: '#fff', fontSize: 20, fontWeight: '600', marginBottom: 20 },
-  label: { color: '#9CA3AF', fontSize: 13, marginBottom: 6 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 },
-  chip: {
-    backgroundColor: '#1E293B',
-    padding: 10,
-    borderRadius: 8,
-    width: '32%',
-    alignItems: 'center',
-  },
-  activeChip: { backgroundColor: '#E5E7EB' },
-  input: {
-    backgroundColor: '#1E293B',
-    padding: 14,
-    borderRadius: 10,
-    marginBottom: 14,
-    color: '#fff',
-  },
-  saveBtn: {
-    backgroundColor: '#34D399',
-    padding: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  saveText: { fontWeight: '600' },
+  container: { flex: 1, padding: 18 },
+  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  headerTitle: { fontSize: 22, fontWeight: "900" },
+
+  card: { marginTop: 25, padding: 20, borderRadius: 25, borderWidth: 1 },
+
+  typeRow: { flexDirection: "row", gap: 10 },
+  typeBtn: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10 },
+
+  label: { fontWeight: "900", marginBottom: 6 },
+
+  amountBox: { flexDirection: "row", alignItems: "center", padding: 12, borderRadius: 14 },
+
+  dropBox: { padding: 14, borderRadius: 16 },
+
+  notesBox: { padding: 14, borderRadius: 16, minHeight: 60 },
+
+  saveBtn: { marginTop: 20, paddingVertical: 16, borderRadius: 18, alignItems: "center" },
+  saveText: { color: "#fff", fontWeight: "900", fontSize: 17 },
+
+  modalOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" },
+  modalBox: { width: "100%", padding: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, marginBottom: 20 },
+  modalHandle: { width: 60, height: 6, borderRadius: 20 },
+  modalTitle: { fontSize: 18, fontWeight: "900", marginBottom: 10 },
+  modalItem: { padding: 12, borderRadius: 10 },
+
+  cancelBtn: { marginTop: 10, paddingVertical: 12, borderRadius: 15 },
+  cancelText: { color: "#fff", textAlign: "center", fontWeight: "900" },
 });

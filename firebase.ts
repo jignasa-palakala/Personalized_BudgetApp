@@ -2,17 +2,22 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
-  createUserWithEmailAndPassword,
-  getAuth,
-  getReactNativePersistence,
-  initializeAuth,
-  signInWithEmailAndPassword,
-  signOut,
-  type Auth,
-  type AuthError,
-  type UserCredential
+    createUserWithEmailAndPassword,
+    getAuth,
+    getReactNativePersistence,
+    initializeAuth,
+    signInWithEmailAndPassword,
+    signOut,
+    type Auth,
+    type AuthError,
+    type UserCredential
 } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+
+import {
+    getFirestore,
+    initializeFirestore
+} from 'firebase/firestore';
+
 import { getStorage } from 'firebase/storage';
 
 const firebaseConfig = {
@@ -24,27 +29,44 @@ const firebaseConfig = {
   appId: "1:526654090180:web:f787bf63bd715c4eef5291",
 };
 
-// Initialize Firebase
+// ---------------- INIT APP ----------------
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
-// Initialize Auth with persistence
+// ---------------- AUTH (Persistent Login) ----------------
 let auth: Auth;
 
 try {
   auth = initializeAuth(app, {
-    persistence: getReactNativePersistence(AsyncStorage)
+    persistence: getReactNativePersistence(AsyncStorage),
   });
-} catch (error) {
+} catch {
   auth = getAuth(app);
 }
 
-// Initialize other Firebase services
-const db = getFirestore(app);
+// ---------------- FIRESTORE (Expo Stable Fix) ----------------
+import { Firestore } from 'firebase/firestore';
+let db: Firestore;
+
+try {
+  db = initializeFirestore(app, {
+    experimentalForceLongPolling: true, // fixes Android / Expo transport issue
+  });
+} catch {
+  db = getFirestore(app);
+}
+
+// ---------------- STORAGE ----------------
 const storage = getStorage(app);
 
+// ---------------- EXPORTS ----------------
 export {
-  auth, createUserWithEmailAndPassword, db, signInWithEmailAndPassword,
-  signOut, storage
+    auth,
+    createUserWithEmailAndPassword,
+    db,
+    signInWithEmailAndPassword,
+    signOut,
+    storage
 };
 
   export type { Auth, AuthError, UserCredential };
+

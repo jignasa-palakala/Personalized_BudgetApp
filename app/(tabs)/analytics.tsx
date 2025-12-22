@@ -1,4 +1,3 @@
-import { useTransactions } from '@/contexts/TransactionContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
@@ -14,7 +13,8 @@ import {
     VictoryChart,
     VictoryLine,
     VictoryTheme,
-} from 'victory';
+} from 'victory-native';
+import { useTransactions } from '../../contexts/TransactionContext';
 
 /* ================= HELPERS ================= */
 
