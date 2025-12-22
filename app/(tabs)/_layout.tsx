@@ -15,15 +15,11 @@ export default function TabsLayout() {
     <>
       <Tabs
         screenOptions={{
-          /* ================= HEADER ================= */
           headerShown: true,
           headerTitle: "",
           headerShadowVisible: false,
-          headerStyle: {
-            backgroundColor: colors.background,
-          },
+          headerStyle: { backgroundColor: colors.background },
 
-          // 🔹 PROFILE ICON (VISIBLE ON ALL TAB SCREENS)
           headerRight: () => (
             <Pressable
               onPress={() => router.push("/profile")}
@@ -37,7 +33,6 @@ export default function TabsLayout() {
             </Pressable>
           ),
 
-          /* ================= TAB BAR ================= */
           tabBarShowLabel: true,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.text + "88",
@@ -46,22 +41,17 @@ export default function TabsLayout() {
             height: 72,
             paddingBottom: 18,
             paddingTop: 6,
-
             position: "absolute",
             bottom: 0,
             left: 0,
             right: 0,
-
             borderTopWidth: 0.6,
             backgroundColor: colors.card,
             borderTopColor: colors.border,
             elevation: 12,
           },
 
-          tabBarLabelStyle: {
-            fontSize: 12,
-            marginTop: -6,
-          },
+          tabBarLabelStyle: { fontSize: 12, marginTop: -6 },
         }}
       >
         <Tabs.Screen
@@ -75,9 +65,9 @@ export default function TabsLayout() {
         />
 
         <Tabs.Screen
-          name="charts"
+          name="categories"
           options={{
-            title: "Charts",
+            title: "Categories",
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="pie-chart-outline" size={size} color={color} />
             ),
@@ -99,7 +89,7 @@ export default function TabsLayout() {
         />
       </Tabs>
 
-      {/* ================= FLOATING ADD BUTTON ================= */}
+      {/* FLOATING ADD BUTTON — RIGHT ABOVE TABS */}
       <Pressable
         style={styles.fabContainer}
         onPress={() => router.push("/add-transaction")}
@@ -120,9 +110,12 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   fabContainer: {
     position: "absolute",
-    bottom: 34,
-    alignSelf: "center",
-    zIndex: 10,
+
+    // 👇 Keeps it above tab bar & to the right
+    bottom: 95,       // adjust higher/lower if needed
+    right: 24,
+
+    zIndex: 20,
   },
 
   fab: {

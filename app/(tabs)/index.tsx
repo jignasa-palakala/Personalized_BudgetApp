@@ -107,39 +107,34 @@ export default function Dashboard() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-
-      {/* HEADER GRADIENT */}
-      <LinearGradient
-        colors={scheme === "dark"
-          ? ["#1E1F4B", "#6A11CB"]
-          : ["#4C6EF5", "#A78BFA"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.header}
-      >
-        <View style={styles.monthContainer}>
-          <TouchableOpacity onPress={goPrevMonth} style={styles.monthNavButton}>
-            <Ionicons name="chevron-back" size={24} color="#fff" />
-          </TouchableOpacity>
-
-          <Text style={styles.monthText}>
-            {monthName} {year}
-          </Text>
-
-          <TouchableOpacity onPress={goNextMonth} style={styles.monthNavButton}>
-            <Ionicons name="chevron-forward" size={24} color="#fff" />
-          </TouchableOpacity>
-        </View>
-      </LinearGradient>
-
       <ScrollView>
+
+        {/* ======= GRADIENT HEADER ======= */}
+        <LinearGradient
+          colors={["#F97316", "#EC4899"]}   // 🔥 Orange → Pink Gradient
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.header}
+        >
+          <View style={styles.monthContainer}>
+            <TouchableOpacity onPress={goPrevMonth} style={styles.monthNavButton}>
+              <Ionicons name="chevron-back" size={24} color="#fff" />
+            </TouchableOpacity>
+
+            <Text style={styles.monthText}>
+              {monthName} {year}
+            </Text>
+
+            <TouchableOpacity onPress={goNextMonth} style={styles.monthNavButton}>
+              <Ionicons name="chevron-forward" size={24} color="#fff" />
+            </TouchableOpacity>
+          </View>
+        </LinearGradient>
 
         {/* Balance Card */}
         <View style={[styles.balanceCard, { backgroundColor: colors.card }]}>
           <Text style={[styles.wallet, { color: colors.text }]}>Default</Text>
-          <Text style={[styles.balance, { color: colors.text }]}>
-            ₹ {balance.toFixed(2)}
-          </Text>
+          <Text style={[styles.balance, { color: colors.text }]}>₹ {balance.toFixed(2)}</Text>
 
           <View style={styles.row}>
             <View>
@@ -154,7 +149,7 @@ export default function Dashboard() {
           </View>
         </View>
 
-        {/* Left to Spend */}
+        {/* Left To Spend */}
         <View style={[styles.leftCard, { backgroundColor: colors.card }]}>
           <Text style={[styles.leftTitle, { color: colors.text }]}>Left to Spend</Text>
 
@@ -179,10 +174,7 @@ export default function Dashboard() {
           return (
             <View
               key={category}
-              style={[
-                styles.expenseRow,
-                { backgroundColor: colors.card }
-              ]}
+              style={[styles.expenseRow, { backgroundColor: colors.card }]}
             >
               <View style={[styles.iconCircle, { backgroundColor: config.color }]}>
                 <Ionicons name={config.icon} size={20} color="#fff" />
@@ -210,40 +202,6 @@ export default function Dashboard() {
           );
         })}
       </ScrollView>
-
-      {/* BOTTOM NAV */}
-      <View
-        style={[
-          styles.bottomNav,
-          { backgroundColor: colors.card, borderTopColor: colors.border },
-        ]}
-      >
-        <TouchableOpacity style={styles.navButton}>
-          <Ionicons name="home" size={24} color={colors.primary} />
-          <Text style={[styles.navText, { color: colors.primary }]}>Home</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.navButton}
-          onPress={() => router.push('/(tabs)/analytics')}
-        >
-          <Ionicons name="stats-chart" size={24} color={colors.primary} />
-          <Text style={[styles.navText, { color: colors.primary }]}>Analytics</Text>
-        </TouchableOpacity>
-
-        {/* Floating Gradient + Button */}
-        <TouchableOpacity
-          onPress={() => router.push('/add-transaction')}
-          style={styles.fabContainer}
-        >
-          <LinearGradient
-            colors={["#4C6EF5", "#A78BFA"]}
-            style={styles.fab}
-          >
-            <Ionicons name="add" size={34} color="white" />
-          </LinearGradient>
-        </TouchableOpacity>
-      </View>
     </View>
   );
 }
@@ -279,8 +237,7 @@ const styles = StyleSheet.create({
   balance: { fontSize: 32, fontWeight: 'bold', marginVertical: 10 },
 
   row: { flexDirection: 'row', justifyContent: 'space-between' },
-
-  labelText: { fontSize: 14, fontWeight: "600" },
+  labelText: { fontSize: 14 },
 
   expense: { color: '#FF6B6B', fontSize: 18, fontWeight: 'bold' },
   income: { color: '#4CAF50', fontSize: 18, fontWeight: 'bold' },
@@ -317,32 +274,7 @@ const styles = StyleSheet.create({
 
   categoryInfo: { flex: 1 },
   categoryName: { fontWeight: 'bold', marginBottom: 5 },
-
   progressBar: { height: 5, borderRadius: 3, overflow: 'hidden' },
+
   amount: { fontWeight: 'bold' },
-
-  bottomNav: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: 15,
-    borderTopWidth: 1,
-  },
-
-  navButton: { alignItems: 'center' },
-  navText: { fontSize: 12 },
-
-  fabContainer: {
-    position: "absolute",
-    bottom: 35,
-    alignSelf: "center",
-  },
-
-  fab: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    justifyContent: "center",
-    alignItems: "center",
-    elevation: 12,
-  },
 });

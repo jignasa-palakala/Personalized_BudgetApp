@@ -1,22 +1,22 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   collection,
   getDocs,
   onSnapshot,
   orderBy,
-  query
+  query,
 } from "firebase/firestore";
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { auth, db } from "../firebase";
 
-/* TYPES */
+/* ================= TYPES ================= */
 export type Transaction = {
   id: string;
-  type: "Expense" | "Income" | "Transfer";
+  type: "expense" | "income" | "transfer";
   amount: number;
   category: string;
   account: string;
-  date: number;      // always NUMBER for dashboard
+  date: number;
   note?: string;
 };
 
@@ -29,11 +29,32 @@ type TransactionContextType = {
 
 const TransactionContext = createContext<TransactionContextType | null>(null);
 
+/* ================= NORMALIZERS ================= */
+const normalizeType = (t: any): "expense" | "income" | "transfer" => {
+  const v = String(t).toLowerCase();
+  if (v === "expense" || v === "income" || v === "transfer") return v;
+  return "expense";
+};
+
+const normalizeTransaction = (id: string, data: any): Transaction => ({
+  id,
+  amount: Number(data.amount) || 0,
+  type: normalizeType(data.type),
+  category: data.category?.toLowerCase?.() || "others",
+  account: data.account?.toLowerCase?.() || "cash",
+  date:
+    typeof data.date === "number"
+      ? data.date
+      : data.date?.toMillis?.() ?? Date.now(),
+  note: data.note || "",
+});
+
+/* ================= PROVIDER ================= */
 export function TransactionProvider({ children }: { children: React.ReactNode }) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
 
-  /* ===== MANUAL REFRESH (Dashboard Calls This) ===== */
+  /* ---- MANUAL REFRESH ---- */
   const refreshTransactions = async () => {
     if (!auth.currentUser) return;
 
@@ -50,10 +71,9 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
       const q = query(ref, orderBy("date", "desc"));
       const snap = await getDocs(q);
 
-      const list = snap.docs.map(d => ({
-        id: d.id,
-        ...(d.data() as any),
-      })) as Transaction[];
+      const list = snap.docs.map((d) =>
+        normalizeTransaction(d.id, d.data())
+      );
 
       setTransactions(list);
       await AsyncStorage.setItem("transactions", JSON.stringify(list));
@@ -67,7 +87,7 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
     }
   };
 
-  /* ===== REALTIME LISTENER ===== */
+  /* ---- REALTIME LISTENER ---- */
   useEffect(() => {
     if (!auth.currentUser) return;
 
@@ -82,11 +102,10 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
 
     const unsub = onSnapshot(
       q,
-      async snap => {
-        const list: Transaction[] = snap.docs.map(d => ({
-          id: d.id,
-          ...(d.data() as any),
-        }));
+      async (snap) => {
+        const list = snap.docs.map((d) =>
+          normalizeTransaction(d.id, d.data())
+        );
 
         setTransactions(list);
         await AsyncStorage.setItem("transactions", JSON.stringify(list));
@@ -102,7 +121,7 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
     return () => unsub();
   }, []);
 
-  /* ===== LOAD LOCAL ON FIRST START ===== */
+  /* ---- LOAD OFFLINE FIRST ---- */
   useEffect(() => {
     (async () => {
       const local = await AsyncStorage.getItem("transactions");
@@ -111,22 +130,21 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
     })();
   }, []);
 
+  /* ---- OPTIMISTIC ADD ---- */
   const addTransaction = (t: Transaction) => {
-    setTransactions(prev => [t, ...prev]);
+    setTransactions((prev) => [t, ...prev]);
   };
 
   return (
-    <TransactionContext.Provider value={{
-      transactions,
-      addTransaction,
-      refreshTransactions,
-      loading
-    }}>
+    <TransactionContext.Provider
+      value={{ transactions, addTransaction, refreshTransactions, loading }}
+    >
       {children}
     </TransactionContext.Provider>
   );
 }
 
+/* ================= HOOK ================= */
 export function useTransactions() {
   const ctx = useContext(TransactionContext);
   if (!ctx) throw new Error("TransactionProvider missing");

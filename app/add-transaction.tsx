@@ -24,19 +24,19 @@ import { addDoc, collection } from "firebase/firestore";
 
 /* ================= DROPDOWNS ================= */
 const categories = [
-  "Food",
-  "Shopping",
-  "Rent",
-  "Healthcare",
-  "Travel",
-  "Personal",
-  "Education",
-  "Entertainment",
-  "Utilities",
-  "Others",
+  "food",
+  "shopping",
+  "rent",
+  "healthcare",
+  "travel",
+  "personal",
+  "education",
+  "entertainment",
+  "utilities",
+  "others",
 ];
 
-const accounts = ["Cash", "Bank", "Card", "Wallet"];
+const accounts = ["cash", "bank", "card", "wallet"];
 
 /* ================= ANIMATED BUTTON ================= */
 function AnimatedButton({ children, onPress, style }: any) {
@@ -68,9 +68,9 @@ export default function AddTransaction() {
   const { addTransaction } = useTransactions();
 
   const [amount, setAmount] = useState("");
-  const [type, setType] = useState<"Expense" | "Income" | "Transfer">("Expense");
-  const [category, setCategory] = useState("Food");
-  const [account, setAccount] = useState("Cash");
+  const [type, setType] = useState<"expense" | "income" | "transfer">("expense");
+  const [category, setCategory] = useState("food");
+  const [account, setAccount] = useState("cash");
   const [note, setNote] = useState("");
   const [date, setDate] = useState(new Date());
 
@@ -80,38 +80,36 @@ export default function AddTransaction() {
 
   const [loading, setLoading] = useState(false);
 
-  /* ================= SAVE (Optimistic + Firebase) ================= */
+  /* ================= SAVE ================= */
   const saveTransaction = async () => {
     if (!amount) return;
 
     const data = {
       amount: Number(amount),
-      type,
+      type,                         // already lowercase now
       category,
       account,
       note,
-      date: date.getTime(),
+      date: date.getTime(),         // number always
       createdAt: Date.now(),
     };
 
     try {
       setLoading(true);
 
-      // 🔥 Instant update to Dashboard
+      // optimistic update
       addTransaction({
         id: Math.random().toString(),
         ...data,
       });
 
-      // 🔥 Save to firestore in background (no waiting)
+      // Firestore save
       addDoc(
         collection(db, "users", auth.currentUser!.uid, "transactions"),
         data
       ).catch((e) => console.log("Firestore Save Failed:", e));
 
-      // 🔥 Back instantly
       router.replace("/(tabs)");
-
     } catch (e) {
       console.log("Transaction save error:", e);
     } finally {
@@ -119,7 +117,7 @@ export default function AddTransaction() {
     }
   };
 
-  /* ================= POPUP LIST ================= */
+  /* ================= POPUP SELECT LIST ================= */
   const ListModal = ({ title, list, onSelect, onClose }: any) => {
     const slide = useRef(new Animated.Value(300)).current;
 
@@ -133,7 +131,11 @@ export default function AddTransaction() {
         <Animated.View
           style={[
             styles.modalBox,
-            { backgroundColor: colors.card, borderColor: colors.border, transform: [{ translateY: slide }] },
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              transform: [{ translateY: slide }],
+            },
           ]}
         >
           <View style={{ alignItems: "center", marginBottom: 10 }}>
@@ -186,16 +188,22 @@ export default function AddTransaction() {
               <Pressable onPress={() => router.back()}>
                 <Ionicons name="arrow-back" size={28} color={colors.text} />
               </Pressable>
-              <Text style={[styles.headerTitle, { color: colors.text }]}>Add Transaction</Text>
+              <Text style={[styles.headerTitle, { color: colors.text }]}>
+                Add Transaction
+              </Text>
               <Ionicons name="sparkles-outline" size={22} color={colors.text} />
             </View>
 
             {/* CARD */}
-            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}
+            >
               {/* TYPE */}
               <View style={styles.typeRow}>
-                {["Expense", "Income", "Transfer"].map((t) => (
+                {["expense", "income", "transfer"].map((t) => (
                   <AnimatedButton
                     key={t}
                     onPress={() => setType(t as any)}
@@ -204,16 +212,18 @@ export default function AddTransaction() {
                       {
                         backgroundColor:
                           type === t
-                            ? t === "Expense"
+                            ? t === "expense"
                               ? "#FEE2E2"
-                              : t === "Income"
+                              : t === "income"
                               ? "#DCFCE7"
                               : "#E0E7FF"
                             : "transparent",
                       },
                     ]}
                   >
-                    <Text style={{ fontWeight: "900" }}>{t}</Text>
+                    <Text style={{ fontWeight: "900" }}>
+                      {t.charAt(0).toUpperCase() + t.slice(1)}
+                    </Text>
                   </AnimatedButton>
                 ))}
               </View>
@@ -232,13 +242,29 @@ export default function AddTransaction() {
               </View>
 
               {/* CATEGORY */}
-              <Dropdown label="Category" value={category} onPress={() => setShowCategoryModal(true)} colors={colors} />
+              <Dropdown
+                label="Category"
+                value={category}
+                onPress={() => setShowCategoryModal(true)}
+                colors={colors}
+              />
 
               {/* ACCOUNT */}
-              <Dropdown label="Account / Wallet" value={account} onPress={() => setShowAccountModal(true)} colors={colors} icon />
+              <Dropdown
+                label="Account / Wallet"
+                value={account}
+                onPress={() => setShowAccountModal(true)}
+                colors={colors}
+                icon
+              />
 
               {/* DATE */}
-              <Dropdown label="Date" value={date.toDateString()} onPress={() => setShowDate(true)} colors={colors} />
+              <Dropdown
+                label="Date"
+                value={date.toDateString()}
+                onPress={() => setShowDate(true)}
+                colors={colors}
+              />
 
               {showDate && (
                 <DateTimePicker
@@ -257,7 +283,7 @@ export default function AddTransaction() {
                 <TextInput
                   value={note}
                   onChangeText={setNote}
-                  placeholder="e.g. Dinner, Uber Ride..."
+                  placeholder="e.g. dinner, uber ride..."
                   multiline
                   style={{ color: colors.text }}
                 />
@@ -275,25 +301,38 @@ export default function AddTransaction() {
           </ScrollView>
         </KeyboardAvoidingView>
 
-        {/* POPUPS */}
+        {/* MODALS */}
         {showCategoryModal && (
-          <ListModal title="Select Category" list={categories} onSelect={setCategory} onClose={() => setShowCategoryModal(false)} />
+          <ListModal
+            title="Select Category"
+            list={categories}
+            onSelect={setCategory}
+            onClose={() => setShowCategoryModal(false)}
+          />
         )}
 
         {showAccountModal && (
-          <ListModal title="Select Account" list={accounts} onSelect={setAccount} onClose={() => setShowAccountModal(false)} />
+          <ListModal
+            title="Select Account"
+            list={accounts}
+            onSelect={setAccount}
+            onClose={() => setShowAccountModal(false)}
+          />
         )}
       </SafeAreaView>
     </LinearGradient>
   );
 }
 
-/* ================= SMALL DROPDOWN ================= */
+/* ================= DROPDOWN ================= */
 const Dropdown = ({ label, value, onPress, colors, icon }: any) => (
   <View style={{ marginTop: 16 }}>
     <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
 
-    <AnimatedButton onPress={onPress} style={[styles.dropBox, { backgroundColor: colors.inputBackground }]}>
+    <AnimatedButton
+      onPress={onPress}
+      style={[styles.dropBox, { backgroundColor: colors.inputBackground }]}
+    >
       <View style={{ flexDirection: "row", alignItems: "center" }}>
         <Text style={{ flex: 1, color: colors.text }}>{value}</Text>
         {icon && <Ionicons name="wallet-outline" size={20} color={colors.text} />}
@@ -324,8 +363,19 @@ const styles = StyleSheet.create({
   saveBtn: { marginTop: 20, paddingVertical: 16, borderRadius: 18, alignItems: "center" },
   saveText: { color: "#fff", fontWeight: "900", fontSize: 17 },
 
-  modalOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" },
-  modalBox: { width: "100%", padding: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, marginBottom: 20 },
+  modalOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "flex-end",
+  },
+  modalBox: {
+    width: "100%",
+    padding: 18,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    marginBottom: 20,
+  },
   modalHandle: { width: 60, height: 6, borderRadius: 20 },
   modalTitle: { fontSize: 18, fontWeight: "900", marginBottom: 10 },
   modalItem: { padding: 12, borderRadius: 10 },
