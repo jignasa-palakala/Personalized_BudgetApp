@@ -3,11 +3,10 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Tabs, useRouter } from "expo-router";
 import { Pressable, StyleSheet } from "react-native";
 
-// Theme
 import { darkColors, lightColors } from "@/constants/colors";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 
-export default function TabLayout() {
+export default function TabsLayout() {
   const router = useRouter();
   const scheme = useColorScheme();
   const colors = scheme === "dark" ? darkColors : lightColors;
@@ -16,17 +15,36 @@ export default function TabLayout() {
     <>
       <Tabs
         screenOptions={{
-          headerShown: false,
-          tabBarShowLabel: true,
+          /* ================= HEADER ================= */
+          headerShown: true,
+          headerTitle: "",
+          headerShadowVisible: false,
+          headerStyle: {
+            backgroundColor: colors.background,
+          },
 
+          // 🔹 PROFILE ICON (VISIBLE ON ALL TAB SCREENS)
+          headerRight: () => (
+            <Pressable
+              onPress={() => router.push("/profile")}
+              style={{ marginRight: 16 }}
+            >
+              <Ionicons
+                name="person-circle-outline"
+                size={30}
+                color={colors.primary}
+              />
+            </Pressable>
+          ),
+
+          /* ================= TAB BAR ================= */
+          tabBarShowLabel: true,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.text + "88",
 
           tabBarStyle: {
             height: 72,
-
-            /** 👇 this keeps it ATTACHED to phone bottom */
-            paddingBottom: 18,   // pushes icons UP
+            paddingBottom: 18,
             paddingTop: 6,
 
             position: "absolute",
@@ -42,7 +60,7 @@ export default function TabLayout() {
 
           tabBarLabelStyle: {
             fontSize: 12,
-            marginTop: -6,   // lifts label slightly
+            marginTop: -6,
           },
         }}
       >
@@ -81,7 +99,7 @@ export default function TabLayout() {
         />
       </Tabs>
 
-      {/* FLOATING GRADIENT + BUTTON */}
+      {/* ================= FLOATING ADD BUTTON ================= */}
       <Pressable
         style={styles.fabContainer}
         onPress={() => router.push("/add-transaction")}
@@ -102,7 +120,7 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   fabContainer: {
     position: "absolute",
-    bottom: 34,     // sits half on tab bar + half above
+    bottom: 34,
     alignSelf: "center",
     zIndex: 10,
   },

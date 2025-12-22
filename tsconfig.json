@@ -7,20 +7,14 @@
       "@/*": [
         "./*"
       ]
-    },
-    "types": [
-      "react",
-      "react-native",
-      "jest",
-      "node"
-    ]
+    }
   },
   "include": [
     "**/*.ts",
     "**/*.tsx",
-    "nativewind-env.d.ts",
     "global.d.ts",
     ".expo/types/**/*.ts",
-    "expo-env.d.ts"
+    "expo-env.d.ts",
+    "nativewind-env.d.ts"
   ]
 }
