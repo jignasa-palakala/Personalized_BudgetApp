@@ -4,6 +4,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
+  Alert,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,6 +16,11 @@ import {
 import { darkColors, lightColors } from '@/constants/colors';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTransactions } from '../../contexts/TransactionContext';
+import {
+  copyToClipboard,
+  downloadPdf,
+  exportToJson
+} from '../../utils/exportUtils';
 
 /* ================= CATEGORY CONFIG ================= */
 const CATEGORY_CONFIG: Record<
@@ -95,6 +102,25 @@ export default function Dashboard() {
     } else setMonth((m) => m + 1);
   };
 
+  const handleExport = async (action: 'copy' | 'download') => {
+    try {
+      if (action === 'copy') {
+        const jsonString = await exportToJson(transactions, month, year);
+        const success = await copyToClipboard(jsonString);
+        if (success) {
+          Alert.alert('Success', 'Transactions copied to clipboard!');
+        }
+      } else {
+        const success = await downloadPdf(transactions, month, year);
+        if (success && Platform.OS !== 'web') {
+          Alert.alert('Success', 'PDF exported successfully!');
+        }
+      }
+    } catch {
+      Alert.alert('Error', 'Failed to export transactions.');
+    }
+  };
+
   const categoryTotals: Record<string, number> = {};
   currentMonthTransactions.forEach((t) => {
     if (t.type.toLowerCase() === 'expense') {
@@ -111,23 +137,35 @@ export default function Dashboard() {
 
         {/* ======= GRADIENT HEADER ======= */}
         <LinearGradient
-          colors={["#F97316", "#EC4899"]}   // 🔥 Orange → Pink Gradient
+          colors={["#F97316", "#EC4899"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.header}
         >
-          <View style={styles.monthContainer}>
-            <TouchableOpacity onPress={goPrevMonth} style={styles.monthNavButton}>
-              <Ionicons name="chevron-back" size={24} color="#fff" />
-            </TouchableOpacity>
+          <View style={styles.headerTopRow}>
+            <View style={styles.monthContainer}>
+              <TouchableOpacity onPress={goPrevMonth} style={styles.monthNavButton}>
+                <Ionicons name="chevron-back" size={24} color="#fff" />
+              </TouchableOpacity>
 
-            <Text style={styles.monthText}>
-              {monthName} {year}
-            </Text>
+              <Text style={styles.monthText}>
+                {monthName} {year}
+              </Text>
 
-            <TouchableOpacity onPress={goNextMonth} style={styles.monthNavButton}>
-              <Ionicons name="chevron-forward" size={24} color="#fff" />
-            </TouchableOpacity>
+              <TouchableOpacity onPress={goNextMonth} style={styles.monthNavButton}>
+                <Ionicons name="chevron-forward" size={24} color="#fff" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.exportButtonsContainer}>
+              <TouchableOpacity onPress={() => handleExport('copy')} style={styles.exportButton}>
+                <Ionicons name="copy-outline" size={20} color="#fff" />
+              </TouchableOpacity>
+
+              <TouchableOpacity onPress={() => handleExport('download')} style={styles.exportButton}>
+                <Ionicons name="document-text-outline" size={20} color="#fff" />
+              </TouchableOpacity>
+            </View>
           </View>
         </LinearGradient>
 
@@ -152,7 +190,6 @@ export default function Dashboard() {
         {/* Left To Spend */}
         <View style={[styles.leftCard, { backgroundColor: colors.card }]}>
           <Text style={[styles.leftTitle, { color: colors.text }]}>Left to Spend</Text>
-
           <View style={[styles.progressBg, { backgroundColor: colors.border }]}>
             <View
               style={[
@@ -172,10 +209,7 @@ export default function Dashboard() {
           const pct = (spent / config.budget) * 100;
 
           return (
-            <View
-              key={category}
-              style={[styles.expenseRow, { backgroundColor: colors.card }]}
-            >
+            <View key={category} style={[styles.expenseRow, { backgroundColor: colors.card }]}>
               <View style={[styles.iconCircle, { backgroundColor: config.color }]}>
                 <Ionicons name={config.icon} size={20} color="#fff" />
               </View>
@@ -209,50 +243,31 @@ export default function Dashboard() {
 /* ================= STYLES ================= */
 const styles = StyleSheet.create({
   root: { flex: 1 },
-
-  header: {
-    padding: 20,
-    paddingTop: 50,
-    borderBottomLeftRadius: 20,
-    borderBottomRightRadius: 20,
-  },
-
-  monthContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  headerTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  exportButtonsContainer: { flexDirection: 'row', gap: 10 },
+  exportButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.2)',
     justifyContent: 'center',
+    alignItems: 'center',
   },
-
+  header: { padding: 20, paddingTop: 50, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
+  monthContainer: { flexDirection: 'row', alignItems: 'center' },
   monthNavButton: { padding: 10 },
   monthText: { color: '#fff', fontSize: 20, fontWeight: 'bold', marginHorizontal: 20 },
-
-  balanceCard: {
-    margin: 20,
-    padding: 20,
-    borderRadius: 20,
-    elevation: 3,
-  },
-
+  balanceCard: { margin: 20, padding: 20, borderRadius: 20 },
   wallet: { fontSize: 14 },
   balance: { fontSize: 32, fontWeight: 'bold', marginVertical: 10 },
-
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   labelText: { fontSize: 14 },
-
   expense: { color: '#FF6B6B', fontSize: 18, fontWeight: 'bold' },
   income: { color: '#4CAF50', fontSize: 18, fontWeight: 'bold' },
-
-  leftCard: {
-    margin: 20,
-    padding: 20,
-    borderRadius: 20,
-    elevation: 3,
-  },
-
+  leftCard: { margin: 20, padding: 20, borderRadius: 20 },
   leftTitle: { fontSize: 16, fontWeight: 'bold' },
   progressBg: { height: 10, borderRadius: 5, overflow: 'hidden', marginTop: 10 },
   progressFill: { height: '100%', borderRadius: 5 },
-
   expenseRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -260,9 +275,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     padding: 15,
     borderRadius: 15,
-    elevation: 2,
   },
-
   iconCircle: {
     width: 40,
     height: 40,
@@ -271,10 +284,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 15,
   },
-
   categoryInfo: { flex: 1 },
   categoryName: { fontWeight: 'bold', marginBottom: 5 },
   progressBar: { height: 5, borderRadius: 3, overflow: 'hidden' },
-
   amount: { fontWeight: 'bold' },
 });

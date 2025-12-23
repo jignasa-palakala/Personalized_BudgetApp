@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
+    Alert,
     ScrollView,
     StyleSheet,
     Text,
@@ -9,6 +10,7 @@ import {
     View,
 } from 'react-native';
 import { useTransactions } from '../contexts/TransactionContext';
+import { computeMonthlyStats } from '../utils/dashboardUtils';
 
 /* ================= CATEGORY CONFIG ================= */
 
@@ -17,6 +19,7 @@ const CATEGORY_CONFIG: Record<
   { budget: number; icon: keyof typeof Ionicons.glyphMap; color: string }
 > = {
   food: { budget: 2000, icon: 'restaurant', color: '#F6C453' },
+  groceries: { budget: 800, icon: 'basket', color: '#FDE68A' },
   shopping: { budget: 1500, icon: 'cart', color: '#EF4444' },
   rent: { budget: 3000, icon: 'home', color: '#22C55E' },
   healthcare: { budget: 500, icon: 'medkit', color: '#3B82F6' },
@@ -32,7 +35,7 @@ const CATEGORY_CONFIG: Record<
 
 export default function Dashboard() {
   const router = useRouter();
-  const { transactions } = useTransactions();
+  const { transactions, addTransaction, refreshTransactions, deleteTransaction } = useTransactions();
 
   const today = new Date();
   const [month, setMonth] = useState(today.getMonth());
@@ -56,28 +59,9 @@ export default function Dashboard() {
     } else setMonth(m => m + 1);
   };
 
-  const monthly = transactions.filter(t => {
-    const d = new Date(t.date);
-    return d.getMonth() === month && d.getFullYear() === year;
-  });
-
-  let income = 0;
-  let expense = 0;
-  const categoryTotals: Record<string, number> = {};
-
-  monthly.forEach(t => {
-    const category = t.category.toLowerCase();
-
-    if (t.type === 'Income') {
-      income += t.amount;
-    }
-
-    if (t.type === 'Expense') {
-      expense += t.amount;
-      categoryTotals[category] =
-        (categoryTotals[category] || 0) + t.amount;
-    }
-  });
+  // Compute monthly statistics (income, expense, and per-category totals)
+  // Move logic into a helper so we can unit test it and avoid type-casing bugs.
+  const { income, expense, categoryTotals } = computeMonthlyStats(transactions, month, year);
 
   const balance = income - expense;
   const leftPercent = income > 0 ? balance / income : 0;
@@ -86,6 +70,139 @@ export default function Dashboard() {
     <View style={styles.root}>
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         <Text style={styles.heroText}>Dashboard</Text>
+
+        {/* QUICK ACTIONS */}
+        <View style={{ flexDirection: 'row', gap: 12, marginBottom: 12, alignItems: 'center' }}>
+          <TouchableOpacity
+            onPress={async () => {
+              try {
+                // use lowercase category (consistent with CATEGORY_CONFIG keys)
+                const tx = { type: 'expense', amount: 50, category: 'groceries', account: 'cash', date: Date.now(), note: 'Quick add: Groceries' } as any;
+                await addTransaction(tx);
+                // fetch the latest transactions to reflect DB state immediately
+                try { await refreshTransactions(); } catch (e) { console.warn('refresh after add failed', e); }
+                Alert.alert('Added', '₹50 Groceries added');
+              } catch (err) {
+                console.error('Quick add error', err);
+                Alert.alert('Error', String(err));
+              }
+            }}
+            style={{ backgroundColor: '#fff', padding: 10, borderRadius: 8 }}
+          >
+            <Text style={{ fontWeight: '600' }}>Add Groceries ₹50</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={async () => {
+              try {
+                if (expense <= 0) {
+                  Alert.alert('Nothing to reset', 'Current expense is already zero.');
+                  return;
+                }
+
+                // Summary: count and total
+                const monthLabel = `${monthName} ${year}`;
+                const confirmMsg = `This will PERMANENTLY DELETE all expense transactions for ${monthLabel} (total: ₹${expense.toFixed(2)}). This action cannot be undone unless you choose Undo immediately after deletion. Do you want to proceed?`;
+
+                Alert.alert(
+                  'Delete expenses',
+                  confirmMsg,
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Confirm',
+                      onPress: async () => {
+                        try {
+                          const { deletedCount, totalAmount, backupKey } = await deleteExpensesForMonth(month, year);
+
+                          // Offer Undo option (will read backup from AsyncStorage)
+                          Alert.alert('Deletion complete', `Deleted ${deletedCount} transactions (₹${totalAmount.toFixed(2)}). Backup stored in local storage key: ${backupKey}`, [
+                            { text: 'OK' },
+                            { text: 'Undo', onPress: async () => {
+                              try {
+                                await undoLastDeletion();
+                                await refreshTransactions();
+                                Alert.alert('Undo complete', 'Deleted transactions have been restored');
+                              } catch (err) {
+                                console.error('Undo failed', err);
+                                Alert.alert('Undo failed', String(err));
+                              }
+                            } }
+                          ]);
+
+                          // refresh the list to reflect deletions
+                          try { await refreshTransactions(); } catch (e) { console.warn('refresh after delete failed', e); }
+                        } catch (e) {
+                          console.error('delete expenses failed', e);
+                          Alert.alert('Delete failed', String(e));
+                        }
+                      }
+                    }
+                  ]
+                );
+              } catch (err) {
+                console.error('Reset quick add error', err);
+                Alert.alert('Error', String(err));
+              }
+            }}
+            style={{ backgroundColor: '#fff', padding: 10, borderRadius: 8 }}
+          >
+            <Text>Delete all expenses this month</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={async () => {
+              try {
+                await refreshTransactions();
+                Alert.alert('Refreshed', 'Transactions refreshed');
+              } catch (e) {
+                console.error('refresh error', e);
+                Alert.alert('Refresh failed', String(e));
+              }
+            }}
+            style={{ backgroundColor: '#fff', padding: 10, borderRadius: 8 }}
+          >
+            <Text>Refresh</Text>
+          </TouchableOpacity>
+
+          {/* Last added indicator for quick verification */}
+          {transactions[0] && (
+            <View style={{ marginLeft: 12 }}>
+              <Text style={{ fontSize: 12, color: '#fff' }}>Last: {transactions[0].category} ₹{transactions[0].amount}</Text>
+            </View>
+          )}
+        </View>
+
+        {/* DEBUG: recent transactions for troubleshooting */}
+        <View style={{ marginBottom: 12, padding: 12, backgroundColor: '#fff', borderRadius: 8 }}>
+          <Text style={{ fontWeight: '600', marginBottom: 6 }}>Recent transactions (debug)</Text>
+          {transactions.length === 0 ? (
+            <Text style={{ fontSize: 12, color: '#6B7280' }}>No transactions loaded</Text>
+          ) : (
+            transactions.slice(0, 10).map((t, i) => (
+              <Text key={i} style={{ fontSize: 12 }}>{`${new Date(t.date).toLocaleString()} — ${t.category} — ₹${t.amount}`}</Text>
+            ))
+          )}
+
+          <View style={{ height: 8 }} />
+          <TouchableOpacity
+            onPress={async () => {
+              const now = new Date();
+              setMonth(now.getMonth());
+              setYear(now.getFullYear());
+              try {
+                await refreshTransactions();
+                Alert.alert('Refreshed', 'Switched to current month and refreshed transactions');
+              } catch (e) {
+                console.error('refresh error', e);
+                Alert.alert('Refresh failed', String(e));
+              }
+            }}
+            style={{ alignSelf: 'flex-start', padding: 8, backgroundColor: '#F3F4F6', borderRadius: 6 }}
+          >
+            <Text style={{ fontSize: 12 }}>Go to current month & refresh</Text>
+          </TouchableOpacity>
+        </View>
 
         {/* MONTH SELECTOR */}
         <View style={styles.monthCard}>

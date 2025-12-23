@@ -87,6 +87,16 @@ export default function TabsLayout() {
             ),
           }}
         />
+
+        <Tabs.Screen
+          name="import"
+          options={{
+            title: "Import",
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="cloud-download-outline" size={size} color={color} />
+            ),
+          }}
+        />
       </Tabs>
 
       {/* FLOATING ADD BUTTON — RIGHT ABOVE TABS */}

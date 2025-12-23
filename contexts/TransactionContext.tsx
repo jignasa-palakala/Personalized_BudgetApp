@@ -1,11 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-  addDoc,
-  collection,
-  getDocs,
-  onSnapshot,
-  orderBy,
-  query,
+    addDoc,
+    collection,
+    deleteDoc,
+    doc,
+    getDocs,
+    onSnapshot,
+    orderBy,
+    query,
+    writeBatch
 } from "firebase/firestore";
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { auth, db } from "../firebase";
@@ -24,6 +27,10 @@ export type Transaction = {
 type TransactionContextType = {
   transactions: Transaction[];
   addTransaction: (t: Transaction) => Promise<string>; // Now returns document ID
+  deleteTransaction: (id: string) => Promise<void>;
+  deleteExpensesForMonth: (month: number, year: number) => Promise<{ deletedCount: number; totalAmount: number; backupKey: string }>; 
+  resetTransactionsForMonth: (month: number, year: number) => Promise<{ deletedCount: number; totalAmount: number; backupKey: string }>;
+  undoLastDeletion: () => Promise<void>;
   refreshTransactions: () => Promise<void>;
   loading: boolean;
 };
@@ -188,12 +195,16 @@ export function TransactionProvider({
       });
       
       return docRef.id;
-    } catch (error) {
-      console.error("6. Error saving to Firestore:", {
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      const errorCode = (error as any)?.code || 'unknown';
+      const errorDetails = (error as any)?.details || 'No details';
+      
+      console.error('6. Error saving to Firestore:', {
         error,
-        errorMessage: error.message,
-        errorCode: error.code,
-        errorDetails: error.details
+        errorMessage,
+        errorCode,
+        errorDetails
       });
       
       // If there's an error, remove the optimistic update
@@ -206,11 +217,225 @@ export function TransactionProvider({
     }
   };
 
+  /* ---------- DELETE TRANSACTION ---------- */
+  const deleteTransaction = async (id: string) => {
+    const user = auth.currentUser;
+    if (!user) {
+      console.log('No user found. User must be logged in to delete a transaction.');
+      throw new Error('User not authenticated');
+    }
+
+    try {
+      const ref = doc(db, 'users', user.uid, 'transactions', id);
+      await deleteDoc(ref);
+
+      // Update local state immediately
+      setTransactions(prev => prev.filter(t => t.id !== id));
+    } catch (err) {
+      console.error('Error deleting transaction:', err);
+      throw err;
+    }
+  };
+
+  /* ---------- DELETE ALL EXPENSES FOR MONTH (with backup + undo) ---------- */
+  // stores last backup key and data for undo
+  let lastDeletionBackupKey: string | null = null;
+
+  const deleteExpensesForMonth = async (month: number, year: number) => {
+    const user = auth.currentUser;
+    if (!user) throw new Error('User not authenticated');
+
+    // find expense transactions in the current in-memory list
+    const toDelete = transactions.filter(t => {
+      const d = new Date(t.date);
+      return String(t.type).toLowerCase() === 'expense' && d.getMonth() === month && d.getFullYear() === year;
+    });
+
+    const backup = toDelete.map(({ id, ...rest }) => ({ ...rest, id }));
+    const deletedCount = backup.length;
+    const totalAmount = backup.reduce((s, b) => s + (Number(b.amount) || 0), 0);
+
+    // save backup to AsyncStorage with timestamped key
+    const key = `delete_backup_${user.uid}_${Date.now()}`;
+    try {
+      await AsyncStorage.setItem(key, JSON.stringify(backup));
+      lastDeletionBackupKey = key;
+    } catch (e) {
+      console.warn('Failed to save backup', e);
+    }
+
+    // perform deletion in Firestore and update local state optimistically
+    for (const t of toDelete) {
+      try {
+        await deleteTransaction(t.id);
+      } catch (err) {
+        console.error('Failed to delete transaction:', t.id, err);
+      }
+    }
+
+    return { deletedCount, totalAmount, backupKey: key };
+  };
+
+  /* ---------- RESET TRANSACTIONS FOR MONTH ---------- */
+  const resetTransactionsForMonth = async (month: number, year: number) => {
+    console.log('Starting resetTransactionsForMonth with:', { month, year });
+    const user = auth.currentUser;
+    
+    if (!user) {
+      console.error('User not authenticated');
+      throw new Error('User not authenticated');
+    }
+
+    try {
+      console.log('Current transactions count:', transactions.length);
+      
+      // Find transactions in the specified month
+      const toDelete = transactions.filter(t => {
+        try {
+          if (!t.date) {
+            console.warn('Transaction has no date:', t.id);
+            return false;
+          }
+          const transactionDate = new Date(t.date);
+          const isMatch = (
+            transactionDate.getMonth() === month && 
+            transactionDate.getFullYear() === year
+          );
+          console.log('Transaction check:', {
+            id: t.id,
+            date: t.date,
+            transactionMonth: transactionDate.getMonth(),
+            transactionYear: transactionDate.getFullYear(),
+            targetMonth: month,
+            targetYear: year,
+            isMatch
+          });
+          return isMatch;
+        } catch (e) {
+          console.error('Error processing transaction:', t.id, t.date, e);
+          return false;
+        }
+      });
+
+      console.log(`Found ${toDelete.length} transactions to delete`);
+
+      if (toDelete.length === 0) {
+        console.log('No transactions found to delete');
+        return { deletedCount: 0, totalAmount: 0, backupKey: '' };
+      }
+
+      // Create backup
+      const backup = toDelete.map(({ id, date, ...rest }) => ({
+        ...rest,
+        id,
+        date: typeof date === 'number' ? date : new Date(date).getTime()
+      }));
+
+      const key = `reset_backup_${user.uid}_${Date.now()}`;
+      console.log('Creating backup with key:', key);
+      
+      try {
+        await AsyncStorage.setItem(key, JSON.stringify(backup));
+        lastDeletionBackupKey = key;
+        console.log('Backup saved successfully');
+      } catch (e) {
+        console.error('Failed to save backup:', e);
+        throw new Error('Failed to create backup');
+      }
+
+      // Delete from Firestore
+      const batch = writeBatch(db);
+      const userRef = collection(db, 'users', user.uid, 'transactions');
+      
+      toDelete.forEach(t => {
+        const docRef = doc(userRef, t.id);
+        batch.delete(docRef);
+        console.log('Queued for deletion:', t.id);
+      });
+
+      try {
+        console.log('Committing batch delete...');
+        await batch.commit();
+        console.log('Batch delete successful');
+
+        // Update local state
+        setTransactions(prev => {
+          const updated = prev.filter(t => !toDelete.some(d => d.id === t.id));
+          console.log('Local state updated. New transaction count:', updated.length);
+          return updated;
+        });
+
+        // Update local storage
+        try {
+          const storageKey = `transactions_${user.uid}`;
+          const currentStorage = await AsyncStorage.getItem(storageKey);
+          if (currentStorage) {
+            const currentData: Transaction[] = JSON.parse(currentStorage);
+            const updatedData = currentData.filter(t => !toDelete.some(d => d.id === t.id));
+            await AsyncStorage.setItem(storageKey, JSON.stringify(updatedData));
+            console.log('Local storage updated');
+          }
+        } catch (e) {
+          console.error('Error updating local storage:', e);
+        }
+
+        return { 
+          deletedCount: toDelete.length, 
+          totalAmount: toDelete.reduce((sum, t) => sum + (Number(t.amount) || 0), 0), 
+          backupKey: key 
+        };
+      } catch (error) {
+        console.error('Batch delete failed:', error);
+        throw new Error('Failed to delete transactions');
+      }
+    } catch (error) {
+      console.error('Error in resetTransactionsForMonth:', error);
+      throw error;
+    }
+  };
+
+  /* ---------- UNDO LAST DELETION ---------- */
+  const undoLastDeletion = async () => {
+    const user = auth.currentUser;
+    if (!user) throw new Error('User not authenticated');
+    if (!lastDeletionBackupKey) throw new Error('No deletion to undo');
+
+    try {
+      const raw = await AsyncStorage.getItem(lastDeletionBackupKey);
+      if (!raw) throw new Error('Backup not found');
+      const backup = JSON.parse(raw) as any[];
+
+      // re-add each backed up transaction (remove old id to let Firestore generate new ids)
+      for (const b of backup) {
+        const data = { ...b };
+        delete data.id;
+        try {
+          await addDoc(collection(db, 'users', user.uid, 'transactions'), data);
+        } catch (err) {
+          console.error('Failed to restore transaction', err);
+        }
+      }
+
+      // refresh local list
+      await refreshTransactions();
+
+      // clear last backup key
+      lastDeletionBackupKey = null;
+    } catch (err) {
+      console.error('Undo failed', err);
+      throw err;
+    }
+  };
+
   return (
     <TransactionContext.Provider
       value={{
         transactions,
         addTransaction,
+        deleteTransaction,
+        deleteExpensesForMonth,
+        resetTransactionsForMonth,
+        undoLastDeletion,
         refreshTransactions,
         loading,
       }}
