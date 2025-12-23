@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+  addDoc,
   collection,
   getDocs,
   onSnapshot,
@@ -16,32 +17,26 @@ export type Transaction = {
   amount: number;
   category: string;
   account: string;
-  date: number;
+  date: number; // MUST be number
   note?: string;
 };
 
 type TransactionContextType = {
   transactions: Transaction[];
-  addTransaction: (t: Transaction) => void;
+  addTransaction: (t: Transaction) => Promise<string>; // Now returns document ID
   refreshTransactions: () => Promise<void>;
   loading: boolean;
 };
 
 const TransactionContext = createContext<TransactionContextType | null>(null);
 
-/* ================= NORMALIZERS ================= */
-const normalizeType = (t: any): "expense" | "income" | "transfer" => {
-  const v = String(t).toLowerCase();
-  if (v === "expense" || v === "income" || v === "transfer") return v;
-  return "expense";
-};
-
+/* ================= NORMALIZER ================= */
 const normalizeTransaction = (id: string, data: any): Transaction => ({
   id,
   amount: Number(data.amount) || 0,
-  type: normalizeType(data.type),
-  category: data.category?.toLowerCase?.() || "others",
-  account: data.account?.toLowerCase?.() || "cash",
+  type: data.type,
+  category: data.category || "others",
+  account: data.account || "cash",
   date:
     typeof data.date === "number"
       ? data.date
@@ -50,94 +45,175 @@ const normalizeTransaction = (id: string, data: any): Transaction => ({
 });
 
 /* ================= PROVIDER ================= */
-export function TransactionProvider({ children }: { children: React.ReactNode }) {
+export function TransactionProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
 
-  /* ---- MANUAL REFRESH ---- */
-  const refreshTransactions = async () => {
-    if (!auth.currentUser) return;
+  /* ---------- LOAD LOCAL FIRST ---------- */
+  useEffect(() => {
+    const unsub = auth.onAuthStateChanged(async (user) => {
+      if (!user) {
+        setTransactions([]);
+        setLoading(false);
+        return;
+      }
 
-    try {
-      setLoading(true);
+      const local = await AsyncStorage.getItem(
+        `transactions_${user.uid}`
+      );
+      if (local) setTransactions(JSON.parse(local));
+      setLoading(false);
+    });
+
+    return () => unsub();
+  }, []);
+
+  /* ---------- FIRESTORE SNAPSHOT ---------- */
+  useEffect(() => {
+    let unsubSnap: (() => void) | null = null;
+
+    const unsubAuth = auth.onAuthStateChanged((user) => {
+      if (!user) return;
 
       const ref = collection(
         db,
         "users",
-        auth.currentUser.uid,
+        user.uid,
         "transactions"
       );
 
       const q = query(ref, orderBy("date", "desc"));
-      const snap = await getDocs(q);
 
-      const list = snap.docs.map((d) =>
-        normalizeTransaction(d.id, d.data())
-      );
-
-      setTransactions(list);
-      await AsyncStorage.setItem("transactions", JSON.stringify(list));
-    } catch (err) {
-      console.log("Error refreshing transactions:", err);
-
-      const local = await AsyncStorage.getItem("transactions");
-      if (local) setTransactions(JSON.parse(local));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  /* ---- REALTIME LISTENER ---- */
-  useEffect(() => {
-    if (!auth.currentUser) return;
-
-    const ref = collection(
-      db,
-      "users",
-      auth.currentUser.uid,
-      "transactions"
-    );
-
-    const q = query(ref, orderBy("date", "desc"));
-
-    const unsub = onSnapshot(
-      q,
-      async (snap) => {
+      unsubSnap = onSnapshot(q, async (snap) => {
         const list = snap.docs.map((d) =>
           normalizeTransaction(d.id, d.data())
         );
 
         setTransactions(list);
-        await AsyncStorage.setItem("transactions", JSON.stringify(list));
+
+        await AsyncStorage.setItem(
+          `transactions_${user.uid}`,
+          JSON.stringify(list)
+        );
+
         setLoading(false);
-      },
-      async () => {
-        const local = await AsyncStorage.getItem("transactions");
-        if (local) setTransactions(JSON.parse(local));
-        setLoading(false);
-      }
+      });
+    });
+
+    return () => {
+      if (unsubSnap) unsubSnap();
+      unsubAuth();
+    };
+  }, []);
+
+  /* ---------- MANUAL REFRESH ---------- */
+  const refreshTransactions = async () => {
+    const user = auth.currentUser;
+    if (!user) return;
+
+    const ref = collection(
+      db,
+      "users",
+      user.uid,
+      "transactions"
     );
 
-    return () => unsub();
-  }, []);
+    const q = query(ref, orderBy("date", "desc"));
+    const snap = await getDocs(q);
 
-  /* ---- LOAD OFFLINE FIRST ---- */
-  useEffect(() => {
-    (async () => {
-      const local = await AsyncStorage.getItem("transactions");
-      if (local) setTransactions(JSON.parse(local));
-      setLoading(false);
-    })();
-  }, []);
+    const list = snap.docs.map((d) =>
+      normalizeTransaction(d.id, d.data())
+    );
 
-  /* ---- OPTIMISTIC ADD ---- */
-  const addTransaction = (t: Transaction) => {
-    setTransactions((prev) => [t, ...prev]);
+    setTransactions(list);
+
+    await AsyncStorage.setItem(
+      `transactions_${user.uid}`,
+      JSON.stringify(list)
+    );
+  };
+
+  /* ---------- ADD TRANSACTION (CRITICAL FIX) ---------- */
+  const addTransaction = async (t: Transaction) => {
+    const user = auth.currentUser;
+    if (!user) {
+      console.log("No user found. User must be logged in to add a transaction.");
+      throw new Error("User not authenticated");
+    }
+
+    const ref = collection(db, "users", user.uid, "transactions");
+
+    // Create a temporary ID for the optimistic update
+    const tempId = `temp_${Date.now()}`;
+    
+    // Create the transaction data without the ID for Firestore
+    const transactionData = {
+      amount: Number(t.amount), // Ensure amount is a number
+      type: t.type,
+      category: t.category,
+      account: t.account,
+      note: t.note || "",
+      date: t.date,
+    };
+
+    console.log("1. Starting to save transaction:", {
+      ...transactionData,
+      tempId
+    });
+
+    // Optimistic update with temporary ID
+    setTransactions(prev => {
+      console.log("2. Adding optimistic update to local state");
+      return [
+        { id: tempId, ...transactionData },
+        ...prev
+      ];
+    });
+
+    try {
+      console.log("3. Attempting to save to Firestore...");
+      const docRef = await addDoc(ref, transactionData);
+      console.log("4. Success! Saved to Firestore with ID:", docRef.id);
+      
+      // Update the transaction with the real ID from Firestore
+      setTransactions(prev => {
+        console.log("5. Updating local state with real ID");
+        return prev.map(tx => 
+          tx.id === tempId ? { ...tx, id: docRef.id } : tx
+        );
+      });
+      
+      return docRef.id;
+    } catch (error) {
+      console.error("6. Error saving to Firestore:", {
+        error,
+        errorMessage: error.message,
+        errorCode: error.code,
+        errorDetails: error.details
+      });
+      
+      // If there's an error, remove the optimistic update
+      setTransactions(prev => {
+        console.log("7. Removing optimistic update due to error");
+        return prev.filter(trans => trans.id !== tempId);
+      });
+      
+      throw error;
+    }
   };
 
   return (
     <TransactionContext.Provider
-      value={{ transactions, addTransaction, refreshTransactions, loading }}
+      value={{
+        transactions,
+        addTransaction,
+        refreshTransactions,
+        loading,
+      }}
     >
       {children}
     </TransactionContext.Provider>
@@ -147,6 +223,8 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
 /* ================= HOOK ================= */
 export function useTransactions() {
   const ctx = useContext(TransactionContext);
-  if (!ctx) throw new Error("TransactionProvider missing");
+  if (!ctx) {
+    throw new Error("TransactionProvider missing");
+  }
   return ctx;
 }

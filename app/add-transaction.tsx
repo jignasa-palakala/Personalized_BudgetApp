@@ -4,23 +4,21 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
-  Animated,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
+    Animated,
+    KeyboardAvoidingView,
+    Platform,
+    Pressable,
+    SafeAreaView,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
 } from "react-native";
 
 import { darkColors, lightColors } from "@/constants/colors";
 import { useTransactions } from "@/contexts/TransactionContext";
-import { auth, db } from "@/firebase";
 import { useColorScheme } from "@/hooks/use-color-scheme";
-import { addDoc, collection } from "firebase/firestore";
 
 /* ================= DROPDOWNS ================= */
 const categories = [
@@ -82,39 +80,42 @@ export default function AddTransaction() {
 
   /* ================= SAVE ================= */
   const saveTransaction = async () => {
-    if (!amount) return;
-
-    const data = {
-      amount: Number(amount),
-      type,                         // already lowercase now
-      category,
-      account,
-      note,
-      date: date.getTime(),         // number always
-      createdAt: Date.now(),
-    };
+    if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
+      alert("Please enter a valid amount");
+      return;
+    }
 
     try {
       setLoading(true);
+      console.log("A. Starting saveTransaction with amount:", amount);
+      
+      const transactionData = {
+        id: '',
+        amount: Number(amount),
+        type,
+        category,
+        account,
+        note,
+        date: date.getTime(),
+      };
 
-      // optimistic update
-      addTransaction({
-        id: Math.random().toString(),
-        ...data,
-      });
-
-      // Firestore save
-      addDoc(
-        collection(db, "users", auth.currentUser!.uid, "transactions"),
-        data
-      ).catch((e) => console.log("Firestore Save Failed:", e));
-
-      router.replace("/(tabs)");
-    } catch (e) {
-      console.log("Transaction save error:", e);
+      console.log("B. Calling addTransaction with:", transactionData);
+      
+      try {
+        const docId = await addTransaction(transactionData);
+        console.log("D. addTransaction completed with ID:", docId);
+        router.replace("/(tabs)");
+      } catch (innerError) {
+        console.error("E. Error in addTransaction:", innerError);
+        throw innerError; // Re-throw to be caught by the outer catch
+      }
+    } catch (error) {
+      console.error("F. Error in saveTransaction:", error);
+      alert("Failed to save transaction. Please try again.");
     } finally {
+      console.log("G. Setting loading to false");
       setLoading(false);
-    }
+    };
   };
 
   /* ================= POPUP SELECT LIST ================= */
