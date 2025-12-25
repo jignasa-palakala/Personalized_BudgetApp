@@ -2,12 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
-    Alert,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { useTransactions } from '../contexts/TransactionContext';
 import { computeMonthlyStats } from '../utils/dashboardUtils';
@@ -16,19 +16,26 @@ import { computeMonthlyStats } from '../utils/dashboardUtils';
 
 const CATEGORY_CONFIG: Record<
   string,
-  { budget: number; icon: keyof typeof Ionicons.glyphMap; color: string }
+  { budget: number; icon: keyof typeof Ionicons.glyphMap; color: string; isIncome?: boolean }
 > = {
-  food: { budget: 2000, icon: 'restaurant', color: '#F6C453' },
-  groceries: { budget: 800, icon: 'basket', color: '#FDE68A' },
-  shopping: { budget: 1500, icon: 'cart', color: '#EF4444' },
-  rent: { budget: 3000, icon: 'home', color: '#22C55E' },
-  healthcare: { budget: 500, icon: 'medkit', color: '#3B82F6' },
-  travel: { budget: 1200, icon: 'airplane', color: '#38BDF8' },
-  personal: { budget: 800, icon: 'person', color: '#EC4899' },
-  education: { budget: 1000, icon: 'school', color: '#8B5CF6' },
-  entertainment: { budget: 700, icon: 'game-controller', color: '#F97316' },
-  utilities: { budget: 900, icon: 'flash', color: '#14B8A6' },
-  others: { budget: 500, icon: 'cube', color: '#9CA3AF' },
+  // Expense Categories
+  food: { budget: 2000, icon: 'restaurant', color: '#F6C453', isIncome: false },
+  groceries: { budget: 800, icon: 'basket', color: '#FDE68A', isIncome: false },
+  shopping: { budget: 1500, icon: 'cart', color: '#EF4444', isIncome: false },
+  rent: { budget: 3000, icon: 'home', color: '#22C55E', isIncome: false },
+  healthcare: { budget: 500, icon: 'medkit', color: '#3B82F6', isIncome: false },
+  travel: { budget: 1200, icon: 'airplane', color: '#38BDF8', isIncome: false },
+  personal: { budget: 800, icon: 'person', color: '#EC4899', isIncome: false },
+  education: { budget: 1000, icon: 'school', color: '#8B5CF6', isIncome: false },
+  entertainment: { budget: 700, icon: 'game-controller', color: '#F97316', isIncome: false },
+  utilities: { budget: 900, icon: 'flash', color: '#14B8A6', isIncome: false },
+  
+  // Income Categories
+  salary: { budget: 0, icon: 'wallet', color: '#10B981', isIncome: true },
+  other: { budget: 0, icon: 'cash', color: '#10B981', isIncome: true },
+  
+  // Special category for expense others
+  others: { budget: 500, icon: 'cube', color: '#9CA3AF', isIncome: false },
 };
 
 /* ================= DASHBOARD ================= */
@@ -59,16 +66,27 @@ export default function Dashboard() {
     } else setMonth(m => m + 1);
   };
 
+  // Debug log transactions
+  console.log('All transactions:', transactions);
+  
   // Compute monthly statistics (income, expense, and per-category totals)
-  // Move logic into a helper so we can unit test it and avoid type-casing bugs.
   const { income, expense, categoryTotals } = computeMonthlyStats(transactions, month, year);
+  
+  // Debug log the computed values
+  console.log('Income:', income);
+  console.log('Expense:', expense);
+  console.log('Category Totals:', categoryTotals);
 
   const balance = income - expense;
   const leftPercent = income > 0 ? balance / income : 0;
 
   return (
     <View style={styles.root}>
-      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+      <ScrollView 
+        style={styles.scrollView} 
+        contentContainerStyle={styles.scrollViewContent}
+        showsVerticalScrollIndicator={true}
+      >
         <Text style={styles.heroText}>Dashboard</Text>
 
         {/* QUICK ACTIONS */}
@@ -250,44 +268,74 @@ export default function Dashboard() {
           </View>
         </View>
 
-        {/* ALL CATEGORIES */}
-        {Object.entries(CATEGORY_CONFIG).map(([cat, meta]) => {
-          const spent = categoryTotals[cat] || 0;
-          const pct = meta.budget > 0 ? spent / meta.budget : 0;
+        {/* EXPENSE CATEGORIES */}
+        <Text style={styles.sectionHeader}>Expenses</Text>
+        {Object.entries(CATEGORY_CONFIG)
+          .filter(([cat]) => !['salary'].includes(cat)) // Filter out income categories
+          .map(([cat, meta]) => {
+            const spent = categoryTotals[cat] || 0;
+            const pct = meta.budget > 0 ? spent / meta.budget : 0;
+            if (spent <= 0) return null; // Skip categories with no spending
 
-          return (
-            <View key={cat} style={styles.expenseRow}>
-              <View
-                style={[
-                  styles.iconCircle,
-                  { backgroundColor: meta.color },
-                ]}
-              >
-                <Ionicons name={meta.icon} size={16} color="#fff" />
-              </View>
-
-              <View style={{ flex: 1 }}>
-                <Text style={styles.catName}>
-                  {cat.charAt(0).toUpperCase() + cat.slice(1)}
-                </Text>
-                <View style={styles.catBarBg}>
-                  <View
-                    style={[
-                      styles.catBarFill,
-                      { width: `${pct * 100}%` },
-                    ]}
-                  />
+            return (
+              <View key={cat} style={styles.expenseRow}>
+                <View style={[styles.iconCircle, { backgroundColor: meta.color }]}>
+                  <Ionicons name={meta.icon} size={16} color="#fff" />
                 </View>
+
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.catName}>
+                    {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                  </Text>
+                  <View style={styles.catBarBg}>
+                    <View
+                      style={[
+                        styles.catBarFill,
+                        { width: `${Math.min(pct * 100, 100)}%` },
+                      ]}
+                    />
+                  </View>
+                </View>
+
+                <Text>₹ {spent.toFixed(2)}</Text>
               </View>
+            );
+          })}
 
-              <Text>₹ {spent.toFixed(2)}</Text>
+        {/* INCOME SECTION */}
+        <View style={{ marginBottom: 24 }}>
+          <Text style={[styles.sectionHeader, { color: '#10B981', fontSize: 18, marginBottom: 12 }]}>
+            Income
+          </Text>
+          
+          {/* Salary Card */}
+          <View style={[styles.incomeCard, { borderLeftColor: '#10B981' }]}>
+            <View style={[styles.iconCircle, { backgroundColor: '#10B981' }]}>
+              <Ionicons name="wallet" size={18} color="#fff" />
             </View>
-          );
-        })}
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={{ fontSize: 16, fontWeight: '600', color: '#10B981' }}>Salary</Text>
+            </View>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: '#10B981' }}>
+              {categoryTotals['salary'] ? `+₹${categoryTotals['salary'].toLocaleString('en-IN')}` : '₹0'}
+            </Text>
+          </View>
+          
+          {/* Other Income Card */}
+          <View style={[styles.incomeCard, { borderLeftColor: '#34D399', marginTop: 8 }]}>
+            <View style={[styles.iconCircle, { backgroundColor: '#34D399' }]}>
+              <Ionicons name="cash" size={18} color="#fff" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={{ fontSize: 16, fontWeight: '600', color: '#10B981' }}>Other Income</Text>
+            </View>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: '#10B981' }}>
+              {categoryTotals['other'] ? `+₹${categoryTotals['other'].toLocaleString('en-IN')}` : '₹0'}
+            </Text>
+          </View>
+        </View>
       </ScrollView>
-
-      {/* BOTTOM NAV — ROUTING ONLY (NO UI CHANGE) */}
-      <View style={styles.bottomNav}>
+      <View style={[styles.bottomNav, { position: 'absolute', bottom: 0, left: 0, right: 0 }]}>
         <TouchableOpacity
           style={styles.navBtn}
           onPress={() => router.push('/')}
@@ -319,8 +367,22 @@ export default function Dashboard() {
 /* ================= STYLES ================= */
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#6F6AB3' },
-  container: { padding: 16 },
+  root: { 
+    flex: 1, 
+    backgroundColor: '#6F6AB3',
+    position: 'relative',
+  },
+  scrollView: {
+    flex: 1,
+    marginBottom: 60, // Space for bottom navigation
+  },
+  scrollViewContent: {
+    padding: 16,
+    paddingBottom: 24, // Extra padding at the bottom
+  },
+  container: { 
+    flex: 1,
+  },
 
   heroText: { color: '#fff', fontSize: 22, fontWeight: '600', marginBottom: 16 },
 
@@ -362,6 +424,12 @@ const styles = StyleSheet.create({
   progressBg: { height: 8, backgroundColor: '#fff', borderRadius: 4, marginTop: 6 },
   progressFill: { height: 8, backgroundColor: '#7CCF9A', borderRadius: 4 },
 
+  sectionHeader: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 8,
+    color: '#fff',
+  },
   expenseRow: {
     backgroundColor: '#fff',
     borderRadius: 16,
@@ -370,6 +438,19 @@ const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 12,
     alignItems: 'center',
+  },
+  incomeCard: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderLeftWidth: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
   },
 
   iconCircle: {
@@ -385,10 +466,18 @@ const styles = StyleSheet.create({
   catBarFill: { height: 6, backgroundColor: '#7CCF9A', borderRadius: 3 },
 
   bottomNav: {
+    height: 60,
+    backgroundColor: '#fff',
     flexDirection: 'row',
     justifyContent: 'space-around',
-    paddingVertical: 12,
-    backgroundColor: '#fff',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#e0e0e0',
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
   },
   navBtn: { alignItems: 'center' },
 });

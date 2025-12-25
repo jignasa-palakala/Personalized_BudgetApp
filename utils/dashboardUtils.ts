@@ -12,15 +12,16 @@ export function computeMonthlyStats(transactions: Transaction[], month: number, 
 
   monthly.forEach(t => {
     const category = (t.category || 'others').toLowerCase();
+    const amount = Number(t.amount) || 0;
 
-    // types are expected to be lowercase 'income' / 'expense' / 'transfer'
     if (String(t.type).toLowerCase() === 'income') {
-      income += Number(t.amount) || 0;
-    }
-
-    if (String(t.type).toLowerCase() === 'expense') {
-      expense += Number(t.amount) || 0;
-      categoryTotals[category] = (categoryTotals[category] || 0) + (Number(t.amount) || 0);
+      income += amount;
+      // Add income to its own category
+      categoryTotals[category] = (categoryTotals[category] || 0) + amount;
+    } else if (String(t.type).toLowerCase() === 'expense') {
+      expense += amount;
+      // Add expense to its category
+      categoryTotals[category] = (categoryTotals[category] || 0) + amount;
     }
   });
 

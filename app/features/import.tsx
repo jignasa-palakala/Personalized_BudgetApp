@@ -1,66 +1,64 @@
 import React, { useState } from 'react';
-import { Alert, Button, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Button, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ImportProvider, useImport } from '../../contexts/ImportContext';
 import { useTransactions } from '../../contexts/TransactionContext';
 import { auth } from '../../firebase';
 import { importRowsAsTransactions } from '../../services/csvImport';
+import { smsToCsv } from '../../services/smsImport';
 
 function ImportActions() {
   const { importedRows, clear } = useImport();
-  const { addTransaction } = useTransactions();
+  const { addTransaction, transactions } = useTransactions();
   const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<{ success: number; failed: number } | null>(null);
+  const [debugInfo, setDebugInfo] = useState<string>('');
 
-  const [lastResult, setLastResult] = useState<{ success: number; failed: number; errors: any[] } | null>(null);
+  // Debug function to show transaction data
+  const showDebugInfo = async () => {
+    try {
+      const last5 = transactions.slice(-5).map(t => ({
+        ...t,
+        date: new Date(t.date).toLocaleString(),
+      }));
+      setDebugInfo(JSON.stringify(last5, null, 2));
+    } catch (e) {
+      setDebugInfo('Error fetching transactions: ' + e);
+    }
+  };
 
   async function handleImport() {
-    if (importedRows.length === 0) {
-      Alert.alert('No rows', 'Paste CSV and parse first.');
-      return;
-    }
-
-    // Ensure user is authenticated before importing
-    if (!auth.currentUser) {
-      Alert.alert('Not logged in', 'Please log in to import transactions.');
-      return;
-    }
-
+    if (!importedRows.length) return;
     setLoading(true);
+    setResult(null);
+    setDebugInfo('Starting import...\n' + JSON.stringify(importedRows, null, 2));
+
     try {
-      // run full import with retries
       const results = await importRowsAsTransactions(importedRows, async (tx) => {
-        // addTransaction expects a Transaction (with id handled internally)
-        return await addTransaction(tx as any);
+        const result = await addTransaction(tx as any);
+        setDebugInfo(prev => prev + '\n\nAdded transaction: ' + JSON.stringify(tx, null, 2));
+        return result;
       });
-
-      console.log('Import results:', results);
-      setLastResult(results);
-
-      // Show summary and errors (if any)
-      if (results.failed === 0) {
-        Alert.alert('Import Complete', `Success: ${results.success}`);
-        // clear imported rows on full success
-        clear();
-      } else {
-        const errorMsg = results.errors.map((e, i) => `#${i + 1}: ${e.message || e.error || JSON.stringify(e.row)}`).join('\n');
-        Alert.alert('Partial Import', `Success: ${results.success}, Failed: ${results.failed}\n${errorMsg}`);
-        // do not clear rows so user can inspect/fix and retry
-      }
+      setResult({ success: results.success, failed: results.failed });
+      setDebugInfo(prev => prev + '\n\nImport completed successfully');
+      clear();
     } catch (err) {
-      console.error('Import exception:', err);
-      Alert.alert('Import Error', String(err));
+      const errorMsg = String(err);
+      console.error('Import error', err);
+      setDebugInfo(prev => prev + '\n\nError: ' + errorMsg);
+      Alert.alert('Import error', errorMsg);
     } finally {
       setLoading(false);
     }
   }
 
   async function handleRetryFailed() {
-    if (!lastResult || lastResult.errors.length === 0) return;
+    if (!result || result.failed === 0) return;
     if (!auth.currentUser) {
       Alert.alert('Not logged in', 'Please log in to retry failed imports.');
       return;
     }
 
-    const failedRows = lastResult.errors.map((e: any) => e.row).filter(Boolean);
+    const failedRows = importedRows.filter((row, index) => index >= result.success);
     if (failedRows.length === 0) {
       Alert.alert('Nothing to retry', 'No failed rows to retry.');
       return;
@@ -72,21 +70,12 @@ function ImportActions() {
         return await addTransaction(tx as any);
       });
 
-      // merge results with previous errors: remove ones that succeeded
-      const remainingErrors = (lastResult.errors || []).filter((e: any) => {
-        // check if this row was retried and succeeded (we consider row equality by JSON string)
-        const key = JSON.stringify(e.row);
-        const retriedFailedKeys = (retryResults.errors || []).map((r: any) => JSON.stringify(r.row));
-        return retriedFailedKeys.includes(key);
-      });
-
       const newSummary = {
-        success: (lastResult.success || 0) + (retryResults.success || 0),
-        failed: remainingErrors.length,
-        errors: remainingErrors,
+        success: result.success + retryResults.success,
+        failed: result.failed - retryResults.success,
       };
 
-      setLastResult(newSummary);
+      setResult(newSummary);
 
       if (retryResults.failed === 0) {
         Alert.alert('Retry Complete', `All previously failed rows succeeded (${retryResults.success}).`);
@@ -106,18 +95,12 @@ function ImportActions() {
   return (
     <View style={{ marginVertical: 12 }}>
       <Button title={loading ? 'Importing...' : `Import ${importedRows.length} rows`} onPress={handleImport} disabled={loading || importedRows.length === 0} />
-      {lastResult && (
+      {result && (
         <View style={{ marginTop: 8 }}>
-          <Text style={{ fontSize: 12, fontWeight: '600' }}>Last import — Success: {lastResult.success}, Failed: {lastResult.failed}</Text>
-          {lastResult.errors.length > 0 && (
+          <Text style={{ fontSize: 12, fontWeight: '600' }}>Last import — Success: {result.success}, Failed: {result.failed}</Text>
+          {result.failed > 0 && (
             <View style={{ marginTop: 6 }}>
-              {lastResult.errors.map((e, i) => (
-                <Text key={i} style={{ fontSize: 11, color: '#b00' }}>{`#${e.rowIndex ?? i + 1}: ${e.message || e.error || JSON.stringify(e.row)}`}</Text>
-              ))}
-
-              <View style={{ marginTop: 8 }}>
-                <Button title="Retry failed" onPress={handleRetryFailed} disabled={loading} />
-              </View>
+              <Button title="Retry failed" onPress={handleRetryFailed} disabled={loading} />
             </View>
           )}
         </View>
@@ -126,41 +109,189 @@ function ImportActions() {
   );
 }
 
+type ImportTab = 'csv' | 'sms';
+
 function ImportPageInner() {
   const { importedRows, importFromCsvString, clear } = useImport();
-  const [csvText, setCsvText] = useState('');
+  const [activeTab, setActiveTab] = useState<ImportTab>('csv');
+  const [inputText, setInputText] = useState('');
+  const [isParsing, setIsParsing] = useState(false);
+  const [debugInfo, setDebugInfo] = useState<string>('');
+
+  const handleParse = async () => {
+    if (!inputText.trim()) return;
+    
+    setIsParsing(true);
+    try {
+      if (activeTab === 'csv') {
+        importFromCsvString(inputText);
+      } else {
+        // Convert SMS to CSV format and import
+        const csv = smsToCsv(inputText);
+        if (csv) {
+          importFromCsvString(csv);
+        } else {
+          Alert.alert('No transactions found', 'No valid transaction data could be extracted from the SMS text.');
+        }
+      }
+    } catch (error) {
+      console.error('Parse error:', error);
+      Alert.alert('Error', 'Failed to parse input. Please check the format and try again.');
+    } finally {
+      setIsParsing(false);
+    }
+  };
+
+  const handleClear = () => {
+    clear();
+    setInputText('');
+    setDebugInfo('');
+  };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16 }}>
-      <Text style={{ fontSize: 18, marginBottom: 8 }}>CSV Import (Hidden feature)</Text>
+    <ScrollView contentContainerStyle={styles.container}>
+      <View style={styles.tabContainer}>
+        <Button 
+          title="CSV Import" 
+          onPress={() => setActiveTab('csv')} 
+          color={activeTab === 'csv' ? '#007AFF' : '#8E8E93'}
+        />
+        <View style={styles.tabSpacer} />
+        <Button 
+          title="SMS Import" 
+          onPress={() => setActiveTab('sms')} 
+          color={activeTab === 'sms' ? '#007AFF' : '#8E8E93'}
+        />
+      </View>
+
+      <Text style={styles.title}>
+        {activeTab === 'csv' ? 'CSV Import' : 'SMS Import'}
+      </Text>
+      
       <TextInput
         multiline
-        value={csvText}
-        onChangeText={setCsvText}
-        placeholder={'Paste CSV here (first line headers)'}
-        style={{ minHeight: 120, borderWidth: 1, borderColor: '#ccc', padding: 8, marginBottom: 8 }}
+        value={inputText}
+        onChangeText={setInputText}
+        placeholder={
+          activeTab === 'csv' 
+            ? 'Paste CSV here (first line headers)'
+            : 'Paste SMS transaction messages here (one per line)'
+        }
+        style={styles.input}
+        textAlignVertical="top"
       />
-      <Button title="Parse CSV" onPress={() => importFromCsvString(csvText)} />
-      <View style={{ height: 12 }} />
-      <Button title="Clear" onPress={() => { clear(); setCsvText(''); }} color="#888" />
+      
+      <View style={styles.buttonRow}>
+        <Button 
+          title={isParsing ? 'Parsing...' : 'Parse'} 
+          onPress={handleParse} 
+          disabled={isParsing || !inputText.trim()}
+        />
+        <View style={styles.buttonSpacer} />
+        <Button 
+          title="Clear" 
+          onPress={handleClear} 
+          color="#888" 
+          disabled={!inputText && importedRows.length === 0}
+        />
+      </View>
 
-      <View style={{ height: 24 }} />
-      <Text style={{ fontWeight: 'bold' }}>Parsed rows: {importedRows.length}</Text>
-
-      <ImportActions />
-
-      {importedRows.map((r, idx) => (
-        <View key={idx} style={{ marginTop: 8, padding: 8, borderWidth: 1, borderColor: '#eee' }}>
-          {Object.entries(r).map(([k, v]) => (
-            <Text key={k} style={{ fontSize: 12 }}>
-              {k}: {String(v)}
-            </Text>
-          ))}
-        </View>
-      ))}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Parsed rows: {importedRows.length}</Text>
+        <ImportActions />
+        {importedRows.length > 0 && (
+          <View style={styles.previewContainer}>
+            <Text style={styles.previewTitle}>Preview:</Text>
+            {importedRows.slice(0, 5).map((r, idx) => (
+              <View key={idx} style={styles.previewItem}>
+                {Object.entries(r).map(([k, v]) => (
+                  <Text key={k} style={styles.previewText}>
+                    <Text style={styles.previewLabel}>{k}:</Text> {String(v)}
+                  </Text>
+                ))}
+              </View>
+            ))}
+            {importedRows.length > 5 && (
+              <Text style={styles.moreItems}>+ {importedRows.length - 5} more items</Text>
+            )}
+          </View>
+        )}
+      </View>
     </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    padding: 16,
+    paddingBottom: 40,
+  },
+  tabContainer: {
+    flexDirection: 'row',
+    marginBottom: 16,
+  },
+  tabSpacer: {
+    width: 12,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 12,
+  },
+  input: {
+    minHeight: 160,
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 12,
+    backgroundColor: '#fff',
+    textAlign: 'left',
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    marginBottom: 24,
+  },
+  buttonSpacer: {
+    width: 12,
+  },
+  section: {
+    marginTop: 8,
+  },
+  sectionTitle: {
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  previewContainer: {
+    marginTop: 8,
+  },
+  previewTitle: {
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  previewItem: {
+    marginTop: 8,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#eee',
+    borderRadius: 6,
+    backgroundColor: '#f9f9f9',
+  },
+  previewText: {
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  previewLabel: {
+    fontWeight: '600',
+    color: '#333',
+  },
+  moreItems: {
+    marginTop: 8,
+    fontSize: 12,
+    color: '#666',
+    fontStyle: 'italic',
+  },
+});
 
 export default function ImportPage() {
   return (
