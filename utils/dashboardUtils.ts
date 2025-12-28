@@ -1,29 +1,49 @@
-import { Transaction } from '../contexts/TransactionContext';
+import { Transaction } from "@/contexts/TransactionContext";
 
-export function computeMonthlyStats(transactions: Transaction[], month: number, year: number) {
-  const monthly = transactions.filter(t => {
-    const d = new Date(t.date);
-    return d.getMonth() === month && d.getFullYear() === year;
-  });
+/* ================= HELPERS ================= */
 
-  let income = 0;
-  let expense = 0;
-  const categoryTotals: Record<string, number> = {};
+const normalizeCategory = (c?: string) =>
+  c?.trim().toLowerCase();
 
-  monthly.forEach(t => {
-    const category = (t.category || 'others').toLowerCase();
-    const amount = Number(t.amount) || 0;
+/* ================= TOTALS ================= */
 
-    if (String(t.type).toLowerCase() === 'income') {
-      income += amount;
-      // Add income to its own category
-      categoryTotals[category] = (categoryTotals[category] || 0) + amount;
-    } else if (String(t.type).toLowerCase() === 'expense') {
-      expense += amount;
-      // Add expense to its category
-      categoryTotals[category] = (categoryTotals[category] || 0) + amount;
-    }
-  });
+export const getTotalExpense = (transactions: Transaction[]) => {
+  return transactions
+    .filter(tx => tx.type === "expense")
+    .reduce((sum, tx) => sum + tx.amount, 0);
+};
 
-  return { income, expense, categoryTotals };
-}
+export const getTotalIncome = (transactions: Transaction[]) => {
+  return transactions
+    .filter(tx => tx.type === "income")
+    .reduce((sum, tx) => sum + tx.amount, 0);
+};
+
+/* ================= CATEGORY TOTAL ================= */
+
+export const getCategoryTotal = (
+  transactions: Transaction[],
+  category: string
+) => {
+  const normalizedTarget = normalizeCategory(category);
+
+  return transactions
+    .filter(
+      tx =>
+        tx.type === "expense" &&
+        normalizeCategory(tx.category) === normalizedTarget
+    )
+    .reduce((sum, tx) => sum + tx.amount, 0);
+};
+
+/* ================= CATEGORY MAP (OPTIONAL) ================= */
+
+export const getCategoryBreakdown = (
+  transactions: Transaction[],
+  categories: string[]
+) => {
+  return categories.map(cat => ({
+    category: cat,
+    amount: getCategoryTotal(transactions, cat),
+  }));
+};
