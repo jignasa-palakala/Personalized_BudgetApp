@@ -74,9 +74,18 @@ export const TransactionProvider = ({
   const addTransaction = (t: Transaction) => {
     if (!t.amount || isNaN(t.amount)) return;
 
-    const text = t.note || t.account || "";
+    // If category is already set (manually selected), use it directly
+    if (t.category && t.category !== 'others') {
+      const newTransaction: Transaction = {
+        ...t,
+        id: t.id || Date.now().toString(),
+      };
+      setTransactions(prev => [newTransaction, ...prev]);
+      return;
+    }
 
-    // 1️⃣ Local categorization (fast)
+    // Only use smart categorization if no category was selected
+    const text = t.note || t.account || "";
     const local = smartCategorize(text);
 
     const newTransaction: Transaction = {
@@ -87,18 +96,20 @@ export const TransactionProvider = ({
 
     setTransactions(prev => [newTransaction, ...prev]);
 
-    // 2️⃣ ML OVERRIDE (authoritative)
-    mlCategorize(text).then(result => {
-      if (result && result.confidence >= 0.6) {
-        setTransactions(prev =>
-          prev.map(tx =>
-            tx.id === newTransaction.id
-              ? { ...tx, category: result.category }
-              : tx
-          )
-        );
-      }
-    });
+    // ML categorization as a fallback, but only if no category was manually selected
+    if (!t.category || t.category === 'others') {
+      mlCategorize(text).then(result => {
+        if (result && result.confidence >= 0.6) {
+          setTransactions(prev =>
+            prev.map(tx =>
+              tx.id === newTransaction.id
+                ? { ...tx, category: result.category }
+                : tx
+            )
+          );
+        }
+      });
+    }
   };
 
   return (

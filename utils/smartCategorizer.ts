@@ -11,6 +11,7 @@ type Result = {
  */
 const CATEGORY_PRIORITY: Category[] = [
   "shopping",
+  "groceries",
   "food",
   "travel",
   "entertainment",

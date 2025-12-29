@@ -28,6 +28,7 @@ const CATEGORY_CONFIG: Record<
   { budget: number; icon: keyof typeof Ionicons.glyphMap; color: string }
 > = {
   food: { budget: 2000, icon: 'restaurant', color: '#F6C453' },
+  groceries: { budget: 2500, icon: 'basket', color: '#8BC34A' },
   shopping: { budget: 1500, icon: 'cart', color: '#EF4444' },
   rent: { budget: 3000, icon: 'home', color: '#22C55E' },
   healthcare: { budget: 500, icon: 'medkit', color: '#3B82F6' },

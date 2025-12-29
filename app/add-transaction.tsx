@@ -23,6 +23,7 @@ import { useColorScheme } from "@/hooks/use-color-scheme";
 /* ================= DROPDOWNS ================= */
 const categories = [
   "food",
+  "groceries",
   "shopping",
   "rent",
   "healthcare",

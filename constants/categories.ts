@@ -1,5 +1,6 @@
 export type Category =
   | "food"
+  | "groceries"
   | "shopping"
   | "travel"
   | "rent"
@@ -95,6 +96,25 @@ export const CATEGORY_KEYWORDS: Record<Category, string[]> = {
     "hostel",
     "pg",
     "apartment",
+  ],
+
+  groceries: [
+    "grocery",
+    "supermarket",
+    "dmart",
+    "bigbasket",
+    "grofers",
+    "spencers",
+    "more",
+    "reliance fresh",
+    "big bazaar",
+    "d-mart",
+    "vegetables",
+    "fruits",
+    "milk",
+    "bread",
+    "eggs",
+    "dairy",
   ],
 
   other: [],

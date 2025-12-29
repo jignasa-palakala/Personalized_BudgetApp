@@ -15,17 +15,15 @@ export default function CategoriesChart() {
 
   const categoryConfig: any = {
     food: { color: "#FFC727", icon: "silverware-fork-knife" },
+    groceries: { color: "#8BC34A", icon: "basket" },
     rent: { color: "#2ECC71", icon: "home" },
     travel: { color: "#4AA8FF", icon: "airplane" },
     utilities: { color: "#FF6B6B", icon: "flash" },
     personal: { color: "#FF7AD9", icon: "account" },
     entertainment: { color: "#9B59B6", icon: "gamepad-variant" },
     shopping: { color: "#FF8C00", icon: "shopping" },
-
-    // 🔥 Healthcare fixed
     health: { color: "#FF3D81", icon: "heart-pulse" },
     healthcare: { color: "#FF3D81", icon: "heart-pulse" },
-
     education: { color: "#4169E1", icon: "school" },
     others: { color: "#A9A9A9", icon: "dots-horizontal" },
   };
