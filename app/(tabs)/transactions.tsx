@@ -191,7 +191,7 @@ export default function TransactionHistory() {
         )}
         refreshing={refreshing}
         onRefresh={onRefresh}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: 100 }]}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Ionicons name="receipt-outline" size={64} color={colors.text + '40'} />

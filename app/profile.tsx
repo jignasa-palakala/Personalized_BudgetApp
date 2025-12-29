@@ -1,11 +1,12 @@
 import { darkColors, lightColors } from "@/constants/colors";
 import { auth } from "@/firebase";
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
 import { signOut } from "firebase/auth";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 type ProfileData = {
   name: string;
@@ -35,47 +36,64 @@ export default function ProfileScreen() {
   const initials = profile.name.charAt(0).toUpperCase();
 
   return (
-    <ScrollView style={{ backgroundColor: colors.background }}>
-      <View style={styles.header}>
-        <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-          <Text style={styles.avatarText}>{initials}</Text>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      {/* Header with back button */}
+      <View style={styles.topHeader}>
+        <TouchableOpacity 
+          onPress={() => router.back()}
+          style={styles.backButton}
+        >
+          <Ionicons name="arrow-back" size={24} color={colors.text} />
+        </TouchableOpacity>
+        <Text style={styles.topHeaderTitle}>Profile</Text>
+        <View style={{ width: 24 }} />
+      </View>
+      
+      <ScrollView style={{ backgroundColor: colors.background }}>
+        <View style={styles.header}>
+          <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+            <Text style={styles.avatarText}>{initials}</Text>
+          </View>
+
+          <Text style={[styles.name, { color: colors.text }]}>
+            {profile.name}
+          </Text>
+
+          <Text style={[styles.email, { color: colors.textSecondary }]}>
+            {user?.email}
+          </Text>
         </View>
 
-        <Text style={[styles.name, { color: colors.text }]}>
-          {profile.name}
-        </Text>
+        <Section title="Profile Details" colors={colors}>
+          <Row label="Currency" value={profile.currency} colors={colors} />
+          <Row label="Country" value={profile.country} colors={colors} />
+          <Row label="Profession" value={profile.profession} colors={colors} />
+          <Row label="Dob" value={profile.dateOfBirth} colors={colors} />
+        </Section>
 
-        <Text style={[styles.email, { color: colors.textSecondary }]}>
-          {user?.email}
-        </Text>
-      </View>
+        <View style={styles.actions}>
+          <Pressable
+            style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
+            onPress={() => router.push("/edit-profile")}
+          >
+            <Text style={styles.primaryText}>Edit Profile</Text>
+          </Pressable>
 
-      <Section title="Profile Details" colors={colors}>
-        <Row label="Currency" value={profile.currency} colors={colors} />
-        <Row label="Country" value={profile.country} colors={colors} />
-        <Row label="Profession" value={profile.profession} colors={colors} />
-        <Row label="Dob" value={profile.dateOfBirth} colors={colors} />
-      </Section>
-
-      <View style={styles.actions}>
-        <Pressable
-          style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
-          onPress={() => router.push("/edit-profile")}
-        >
-          <Text style={styles.primaryText}>Edit Profile</Text>
-        </Pressable>
-
-        <Pressable
-          style={styles.logoutBtn}
-          onPress={async () => {
-            await signOut(auth);
-            router.replace("/login");
-          }}
-        >
-          <Text style={styles.logoutText}>Logout</Text>
-        </Pressable>
-      </View>
-    </ScrollView>
+          <Pressable
+            style={styles.logoutBtn}
+            onPress={async () => {
+              await signOut(auth);
+              router.replace("/login");
+            }}
+          >
+            <Text style={styles.logoutText}>Logout</Text>
+          </Pressable>
+        </View>
+        
+        {/* Bottom spacing to prevent overlap with navigation */}
+        <View style={{ height: 80 }} />
+      </ScrollView>
+    </View>
   );
 }
 
@@ -104,6 +122,23 @@ function Row({ label, value, colors }: any) {
 /* ---------- Styles ---------- */
 
 const styles = StyleSheet.create({
+  topHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: 'transparent',
+  },
+  backButton: {
+    padding: 8,
+    borderRadius: 20,
+  },
+  topHeaderTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color:'#ffffff'
+  },
   header: { alignItems: "center", paddingVertical: 30 },
   avatar: {
     width: 96,

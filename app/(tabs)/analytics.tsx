@@ -20,7 +20,7 @@ export default function AnalyticsScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 16 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
       >
         <View style={styles.header}>
           <Text style={[styles.title, { color: colors.text }]}>

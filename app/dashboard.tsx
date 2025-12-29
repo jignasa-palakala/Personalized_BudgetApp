@@ -2,12 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    Alert,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from 'react-native';
 import { useTransactions } from '../contexts/TransactionContext';
 import { computeMonthlyStats } from '../utils/dashboardUtils';
@@ -84,7 +84,7 @@ export default function Dashboard() {
     <View style={styles.root}>
       <ScrollView 
         style={styles.scrollView} 
-        contentContainerStyle={styles.scrollViewContent}
+        contentContainerStyle={[styles.scrollViewContent, { paddingBottom: 100 }]}
         showsVerticalScrollIndicator={true}
       >
         <Text style={styles.heroText}>Dashboard</Text>

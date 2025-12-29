@@ -4,6 +4,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { mapBankCsvRows } from '@/services/bankCsv';
 import { importRowsAsTransactions } from '@/services/csvImport';
 import { parseCsv } from '@/utils/csv';
+import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, Button, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -14,6 +15,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   container: {
     flex: 1,
     padding: 16,
+    paddingBottom: 20,
     backgroundColor: colors.background,
   },
   input: {
@@ -50,7 +52,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     alignItems: 'center',
   },
   buttonText: {
-    color: 'white',
+    color: '#fff',
     fontWeight: '600',
   },
 });
@@ -62,6 +64,7 @@ export default function BankImportPage() {
   const colorScheme = useColorScheme() as ColorScheme;
   const colors = colorScheme === 'dark' ? darkColors : lightColors;
   const styles = createStyles(colors);
+  const router = useRouter();
 
   function parse() {
     try {
@@ -91,16 +94,17 @@ export default function BankImportPage() {
   }
 
   return (
-    <ScrollView style={styles.container}>
-      <Text style={[styles.previewTitle, { marginBottom: 16 }]}>Bank CSV Import</Text>
-      <TextInput
-        style={styles.input}
-        multiline
-        placeholder="Paste CSV data here..."
-        placeholderTextColor={colors.textSecondary}
-        value={csvText}
-        onChangeText={setCsvText}
-      />
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <ScrollView contentContainerStyle={styles.container}>
+        <Text style={[styles.previewTitle, { marginBottom: 16 }]}>Bank CSV Import</Text>
+        <TextInput
+          style={styles.input}
+          multiline
+          placeholder="Paste CSV data here..."
+          placeholderTextColor={colors.textSecondary}
+          value={csvText}
+          onChangeText={setCsvText}
+        />
       
       <View style={styles.button}>
         <Button 
@@ -129,6 +133,10 @@ export default function BankImportPage() {
           </View>
         </View>
       )}
+      
+      {/* Bottom spacing to prevent overlap with navigation */}
+      <View style={{ height: 80 }} />
     </ScrollView>
+    </View>
   );
 }

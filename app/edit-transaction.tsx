@@ -128,7 +128,10 @@ export default function EditTransaction() {
         <View style={{ width: 24 }} />
       </View>
 
-      <ScrollView style={styles.scrollView}>
+      <ScrollView 
+        style={styles.scrollView}
+        contentContainerStyle={{ paddingBottom: 100 }}
+      >
         <View style={styles.formGroup}>
           <Text style={[styles.label, { color: colors.text }]}>Amount</Text>
           <View style={[styles.inputContainer, { backgroundColor: colors.card }]}>

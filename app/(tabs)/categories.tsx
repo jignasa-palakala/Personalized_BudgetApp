@@ -34,7 +34,7 @@ export default function CategoriesScreen() {
     >
       <ScrollView
         style={{ flex: 1, backgroundColor: colors.background }}
-        contentContainerStyle={{ paddingBottom: 20 }}
+        contentContainerStyle={{ paddingBottom: 100 }}
       >
         <View style={styles.header}>
           <Text style={[styles.title, { color: colors.text }]}>Categories</Text>

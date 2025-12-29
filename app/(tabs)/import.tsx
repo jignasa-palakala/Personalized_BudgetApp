@@ -9,10 +9,9 @@ type AppColors = typeof lightColors;
 
 const createStyles = (colors: AppColors) => StyleSheet.create({
   container: {
-    flex: 1,
     padding: 16,
     paddingBottom: 40,
-    backgroundColor: colors.background, // Add this line
+    backgroundColor: colors.background,
   },
   title: {
     fontSize: 28,
@@ -51,8 +50,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   },
   optionDescription: {
     fontSize: 14,
-    color: colors.text,
-    opacity: 0.8,
+    color: colors.textSecondary,
   },
 });
 
@@ -70,7 +68,7 @@ export default function ImportHub() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView contentContainerStyle={[styles.container, { paddingBottom: 100 }]}>
       <Text style={styles.title}>Import Hub</Text>
       
       <View style={styles.section}>

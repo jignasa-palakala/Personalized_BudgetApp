@@ -1,10 +1,16 @@
+import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, Button, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { darkColors, lightColors } from '../../constants/colors';
 import { ImportProvider, useImport } from '../../contexts/ImportContext';
 import { useTransactions } from '../../contexts/TransactionContext';
 import { auth } from '../../firebase';
+import { useColorScheme } from '../../hooks/use-color-scheme';
 import { importRowsAsTransactions } from '../../services/csvImport';
 import { smsToCsv } from '../../services/smsImport';
+
+type ColorScheme = 'light' | 'dark' | null | undefined;
+type AppColors = typeof lightColors;
 
 function ImportActions() {
   const { importedRows, clear } = useImport();
@@ -12,6 +18,8 @@ function ImportActions() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{ success: number; failed: number } | null>(null);
   const [debugInfo, setDebugInfo] = useState<string>('');
+  const colorScheme = useColorScheme() as ColorScheme;
+  const colors = colorScheme === 'dark' ? darkColors : lightColors;
 
   // Debug function to show transaction data
   const showDebugInfo = async () => {
@@ -94,13 +102,23 @@ function ImportActions() {
 
   return (
     <View style={{ marginVertical: 12 }}>
-      <Button title={loading ? 'Importing...' : `Import ${importedRows.length} rows`} onPress={handleImport} disabled={loading || importedRows.length === 0} />
+      <Button 
+        title={loading ? 'Importing...' : `Import ${importedRows.length} rows`} 
+        onPress={handleImport} 
+        disabled={loading || importedRows.length === 0}
+        color={colors.primary}
+      />
       {result && (
         <View style={{ marginTop: 8 }}>
-          <Text style={{ fontSize: 12, fontWeight: '600' }}>Last import — Success: {result.success}, Failed: {result.failed}</Text>
+          <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>Last import — Success: {result.success}, Failed: {result.failed}</Text>
           {result.failed > 0 && (
             <View style={{ marginTop: 6 }}>
-              <Button title="Retry failed" onPress={handleRetryFailed} disabled={loading} />
+              <Button 
+                title="Retry failed" 
+                onPress={handleRetryFailed} 
+                disabled={loading}
+                color={colors.primary}
+              />
             </View>
           )}
         </View>
@@ -117,6 +135,10 @@ function ImportPageInner() {
   const [inputText, setInputText] = useState('');
   const [isParsing, setIsParsing] = useState(false);
   const [debugInfo, setDebugInfo] = useState<string>('');
+  const colorScheme = useColorScheme() as ColorScheme;
+  const colors = colorScheme === 'dark' ? darkColors : lightColors;
+  const styles = createStyles(colors);
+  const router = useRouter();
 
   const handleParse = async () => {
     if (!inputText.trim()) return;
@@ -149,20 +171,21 @@ function ImportPageInner() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.tabContainer}>
-        <Button 
-          title="CSV Import" 
-          onPress={() => setActiveTab('csv')} 
-          color={activeTab === 'csv' ? '#007AFF' : '#8E8E93'}
-        />
-        <View style={styles.tabSpacer} />
-        <Button 
-          title="SMS Import" 
-          onPress={() => setActiveTab('sms')} 
-          color={activeTab === 'sms' ? '#007AFF' : '#8E8E93'}
-        />
-      </View>
+          <Button 
+            title="CSV Import" 
+            onPress={() => setActiveTab('csv')} 
+            color={activeTab === 'csv' ? colors.primary : colors.textSecondary}
+          />
+          <View style={styles.tabSpacer} />
+          <Button 
+            title="SMS Import" 
+            onPress={() => setActiveTab('sms')} 
+            color={activeTab === 'sms' ? colors.primary : colors.textSecondary}
+          />
+        </View>
 
       <Text style={styles.title}>
         {activeTab === 'csv' ? 'CSV Import' : 'SMS Import'}
@@ -178,6 +201,7 @@ function ImportPageInner() {
             : 'Paste SMS transaction messages here (one per line)'
         }
         style={styles.input}
+        placeholderTextColor={colors.textSecondary}
         textAlignVertical="top"
       />
       
@@ -218,13 +242,15 @@ function ImportPageInner() {
         )}
       </View>
     </ScrollView>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   container: {
     padding: 16,
     paddingBottom: 40,
+    backgroundColor: colors.background,
   },
   tabContainer: {
     flexDirection: 'row',
@@ -237,15 +263,17 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '600',
     marginBottom: 12,
+    color: colors.text,
   },
   input: {
     minHeight: 160,
     borderWidth: 1,
-    borderColor: '#ccc',
+    borderColor: colors.border,
     borderRadius: 8,
     padding: 12,
     marginBottom: 12,
-    backgroundColor: '#fff',
+    backgroundColor: colors.inputBackground,
+    color: colors.inputText,
     textAlign: 'left',
   },
   buttonRow: {
@@ -261,6 +289,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontWeight: '600',
     marginBottom: 8,
+    color: colors.text,
   },
   previewContainer: {
     marginTop: 8,
@@ -268,27 +297,29 @@ const styles = StyleSheet.create({
   previewTitle: {
     fontWeight: '600',
     marginBottom: 4,
+    color: colors.text,
   },
   previewItem: {
     marginTop: 8,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: colors.border,
     borderRadius: 6,
-    backgroundColor: '#f9f9f9',
+    backgroundColor: colors.card,
   },
   previewText: {
     fontSize: 12,
     lineHeight: 18,
+    color: colors.text,
   },
   previewLabel: {
     fontWeight: '600',
-    color: '#333',
+    color: colors.textSecondary,
   },
   moreItems: {
     marginTop: 8,
     fontSize: 12,
-    color: '#666',
+    color: colors.textSecondary,
     fontStyle: 'italic',
   },
 });

@@ -184,7 +184,10 @@ export default function AddTransaction() {
           behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={{ flex: 1 }}
         >
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView 
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 100 }}
+          >
             {/* HEADER */}
             <View style={styles.header}>
               <Pressable onPress={() => router.back()}>
