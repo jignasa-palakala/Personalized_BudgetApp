@@ -24,6 +24,8 @@ export type Transaction = {
 type TransactionContextType = {
   transactions: Transaction[];
   addTransaction: (t: Transaction) => void;
+  updateTransaction: (t: Transaction) => Promise<void>;
+  deleteTransaction: (id: string) => Promise<void>;
   refreshTransactions: () => Promise<void>;
   loading: boolean;
 };
@@ -112,11 +114,55 @@ export const TransactionProvider = ({
     }
   };
 
+  const updateTransaction = async (updatedTransaction: Transaction) => {
+    try {
+      // Update the local state first for immediate UI feedback
+      setTransactions(prev => 
+        prev.map(tx => 
+          tx.id === updatedTransaction.id ? updatedTransaction : tx
+        )
+      );
+      
+      // Update AsyncStorage
+      const updatedTransactions = transactions.map(tx => 
+        tx.id === updatedTransaction.id ? updatedTransaction : tx
+      );
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updatedTransactions));
+      
+      console.log('Transaction updated successfully:', updatedTransaction);
+    } catch (error) {
+      console.error('Error updating transaction in AsyncStorage:', error);
+      // Revert the local state if AsyncStorage update fails
+      await refreshTransactions();
+      throw error; // Re-throw to handle in the component
+    }
+  };
+
+  const deleteTransaction = async (id: string) => {
+    try {
+      // Update the local state first for immediate UI feedback
+      setTransactions(prev => prev.filter(tx => tx.id !== id));
+      
+      // Update AsyncStorage
+      const updatedTransactions = transactions.filter(tx => tx.id !== id);
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updatedTransactions));
+      
+      console.log('Transaction deleted successfully:', id);
+    } catch (error) {
+      console.error('Error deleting transaction from AsyncStorage:', error);
+      // Revert the local state if AsyncStorage update fails
+      await refreshTransactions();
+      throw error; // Re-throw to handle in the component
+    }
+  };
+
   return (
     <TransactionContext.Provider
       value={{
         transactions,
         addTransaction,
+        updateTransaction,
+        deleteTransaction,
         refreshTransactions,
         loading,
       }}

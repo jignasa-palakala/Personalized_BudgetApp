@@ -1,9 +1,73 @@
+import { darkColors, lightColors } from '@/constants/colors';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useRouter } from 'expo-router';
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+type ColorScheme = 'light' | 'dark' | null | undefined;
+type AppColors = typeof lightColors;
+
+const createStyles = (colors: AppColors) => StyleSheet.create({
+  container: {
+    flex: 1,
+    padding: 16,
+    paddingBottom: 40,
+    backgroundColor: colors.background, // Add this line
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    marginBottom: 24,
+    textAlign: 'center',
+    color: colors.text,
+  },
+  section: {
+    marginBottom: 16,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 16,
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 16,
+    color: colors.primary,
+  },
+  importOption: {
+    padding: 16,
+    borderRadius: 8,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  optionText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.text,
+    marginBottom: 4,
+  },
+  optionDescription: {
+    fontSize: 14,
+    color: colors.text,
+    opacity: 0.8,
+  },
+});
+
 export default function ImportHub() {
   const router = useRouter();
+  const colorScheme = useColorScheme() as ColorScheme;
+  const colors = colorScheme === 'dark' ? darkColors : lightColors;
+  const styles = createStyles(colors);
+
+  const navigateTo = (screen: string) => {
+    router.push({
+      pathname: '/features/import',
+      params: { tab: screen }
+    } as any);
+  };
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -12,90 +76,51 @@ export default function ImportHub() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>File Imports</Text>
         <Pressable 
-          onPress={() => router.push('/features/import')} 
+          onPress={() => navigateTo('csv')} 
           style={styles.importOption}
         >
           <Text style={styles.optionText}>CSV Import</Text>
-          <Text style={styles.optionDescription}>Import transactions from CSV files</Text>
+          <Text style={styles.optionDescription}>
+            Import transactions from CSV files
+          </Text>
         </Pressable>
 
         <Pressable 
-          onPress={() => router.push('/features/bank-import')} 
+          onPress={() => navigateTo('bank')} 
           style={styles.importOption}
         >
           <Text style={styles.optionText}>Bank CSV Import</Text>
-          <Text style={styles.optionDescription}>Import bank statement CSVs</Text>
+          <Text style={styles.optionDescription}>
+            Import bank statement CSVs
+          </Text>
         </Pressable>
       </View>
 
-      <View style={styles.section}>
+      <View style={[styles.section, { marginTop: 16 }]}>
         <Text style={styles.sectionTitle}>Mobile Imports</Text>
         <Pressable 
-          onPress={() => router.push('/features/import?tab=sms')} 
+          onPress={() => navigateTo('sms')} 
           style={styles.importOption}
         >
           <Text style={styles.optionText}>SMS Import</Text>
-          <Text style={styles.optionDescription}>Import transactions from bank SMS</Text>
+          <Text style={styles.optionDescription}>
+            Import transactions from bank SMS
+          </Text>
         </Pressable>
       </View>
 
-      <View style={styles.section}>
+      <View style={[styles.section, { marginTop: 16 }]}>
         <Text style={styles.sectionTitle}>Other</Text>
         <Pressable 
-          onPress={() => router.push('/features/receipts')} 
+          onPress={() => navigateTo('receipts')} 
           style={styles.importOption}
         >
           <Text style={styles.optionText}>Receipts (OCR)</Text>
-          <Text style={styles.optionDescription}>Scan and import from receipts</Text>
+          <Text style={styles.optionDescription}>
+            Scan and import from receipts
+          </Text>
         </Pressable>
       </View>
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '700',
-    marginBottom: 24,
-    color: '#1f2937',
-  },
-  section: {
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#4b5563',
-    marginBottom: 12,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  importOption: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  optionText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 4,
-  },
-  optionDescription: {
-    fontSize: 14,
-    color: '#6b7280',
-  },
-});

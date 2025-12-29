@@ -28,6 +28,7 @@
     "@react-navigation/native-stack": "^7.9.0",
     "@react-pdf/renderer": "^4.3.1",
     "@types/victory": "^33.1.5",
+    "date-fns": "^4.1.0",
     "expo": "~54.0.29",
     "expo-auth-session": "~7.0.10",
     "expo-clipboard": "~8.0.8",

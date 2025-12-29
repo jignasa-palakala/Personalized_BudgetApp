@@ -1,14 +1,67 @@
+import { darkColors, lightColors } from '@/constants/colors';
+import { useTransactions } from '@/contexts/TransactionContext';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { mapBankCsvRows } from '@/services/bankCsv';
+import { importRowsAsTransactions } from '@/services/csvImport';
+import { parseCsv } from '@/utils/csv';
 import React, { useState } from 'react';
-import { Alert, Button, ScrollView, Text, TextInput, View } from 'react-native';
-import { useTransactions } from '../../contexts/TransactionContext';
-import { mapBankCsvRows } from '../../services/bankCsv';
-import { importRowsAsTransactions } from '../../services/csvImport';
-import { parseCsv } from '../../utils/csv';
+import { Alert, Button, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+
+type ColorScheme = 'light' | 'dark' | null | undefined;
+type AppColors = typeof lightColors;
+
+const createStyles = (colors: AppColors) => StyleSheet.create({
+  container: {
+    flex: 1,
+    padding: 16,
+    backgroundColor: colors.background,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 16,
+    color: colors.text,
+    backgroundColor: colors.card,
+  },
+  previewContainer: {
+    marginTop: 20,
+  },
+  previewTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 12,
+    color: colors.text,
+  },
+  previewItem: {
+    padding: 12,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+  },
+  previewText: {
+    color: colors.text,
+  },
+  button: {
+    marginTop: 10,
+    backgroundColor: colors.primary,
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  buttonText: {
+    color: 'white',
+    fontWeight: '600',
+  },
+});
 
 export default function BankImportPage() {
   const [csvText, setCsvText] = useState('');
   const [previewRows, setPreviewRows] = useState<any[]>([]);
   const { addTransaction } = useTransactions();
+  const colorScheme = useColorScheme() as ColorScheme;
+  const colors = colorScheme === 'dark' ? darkColors : lightColors;
+  const styles = createStyles(colors);
 
   function parse() {
     try {
@@ -27,41 +80,55 @@ export default function BankImportPage() {
     }
 
     try {
-      const results = await importRowsAsTransactions(previewRows as any, async (tx) => {
-        return await addTransaction(tx as any);
-      });
+      const results = await importRowsAsTransactions(previewRows, addTransaction);
       Alert.alert('Import complete', `Success: ${results.success} Failed: ${results.failed}`);
       setCsvText('');
       setPreviewRows([]);
     } catch (err) {
+      console.error('Import error:', err);
       Alert.alert('Import error', String(err));
     }
   }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16 }}>
-      <Text style={{ fontSize: 18, marginBottom: 8 }}>Bank CSV Import (hidden)</Text>
+    <ScrollView style={styles.container}>
+      <Text style={[styles.previewTitle, { marginBottom: 16 }]}>Bank CSV Import</Text>
       <TextInput
+        style={styles.input}
         multiline
+        placeholder="Paste CSV data here..."
+        placeholderTextColor={colors.textSecondary}
         value={csvText}
         onChangeText={setCsvText}
-        placeholder={'Paste CSV here (first row headers)'}
-        style={{ minHeight: 120, borderWidth: 1, borderColor: '#ccc', padding: 8, marginBottom: 8 }}
       />
-      <Button title="Parse CSV" onPress={parse} />
-      <View style={{ height: 12 }} />
-      <Button title={`Import ${previewRows.length} rows`} onPress={handleImport} disabled={previewRows.length === 0} />
+      
+      <View style={styles.button}>
+        <Button 
+          title="Parse CSV" 
+          onPress={parse}
+          color="white"
+        />
+      </View>
 
-      <View style={{ height: 24 }} />
-      <Text style={{ fontWeight: 'bold' }}>Preview ({previewRows.length})</Text>
-      {previewRows.map((r, idx) => (
-        <View key={idx} style={{ marginTop: 8, padding: 8, borderWidth: 1, borderColor: '#eee' }}>
-          <Text>Date: {String(r.date)}</Text>
-          <Text>Amount: {String(r.amount)}</Text>
-          <Text>Description: {String(r.description)}</Text>
-          <Text>Account: {String(r.account)}</Text>
+      {previewRows.length > 0 && (
+        <View style={styles.previewContainer}>
+          <Text style={styles.previewTitle}>Preview ({previewRows.length} transactions)</Text>
+          {previewRows.map((row, index) => (
+            <View key={index} style={styles.previewItem}>
+              <Text style={styles.previewText}>
+                {row.date} - {row.description}: ${row.amount}
+              </Text>
+            </View>
+          ))}
+          <View style={[styles.button, { marginTop: 16 }]}>
+            <Button 
+              title={`Import ${previewRows.length} Transactions`} 
+              onPress={handleImport}
+              color="white"
+            />
+          </View>
         </View>
-      ))}
+      )}
     </ScrollView>
   );
 }

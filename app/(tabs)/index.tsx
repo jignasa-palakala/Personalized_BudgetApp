@@ -11,7 +11,10 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Modal,
 } from 'react-native';
+import GoalSettingModal from '../../components/GoalSettingModal';
+import { useCategoryGoals } from '../../contexts/CategoryGoalsContext';
 
 import { darkColors, lightColors } from '@/constants/colors';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -43,6 +46,9 @@ const CATEGORY_CONFIG: Record<
 export default function Dashboard() {
   const router = useRouter();
   const { transactions, refreshTransactions } = useTransactions();
+  const { goals, setGoal, getGoal } = useCategoryGoals();
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [isGoalModalVisible, setIsGoalModalVisible] = useState(false);
 
   const scheme = useColorScheme();
   const colors = scheme === "dark" ? darkColors : lightColors;
@@ -122,11 +128,14 @@ export default function Dashboard() {
     }
   };
 
-  const categoryTotals: Record<string, number> = {};
+  const categoryTotals: Record<string, {spent: number; goal?: number}> = {};
   currentMonthTransactions.forEach((t) => {
     if (t.type.toLowerCase() === 'expense') {
       const c = t.category?.toLowerCase() || 'others';
-      categoryTotals[c] = (categoryTotals[c] || 0) + (Number(t.amount) || 0);
+      if (!categoryTotals[c]) {
+        categoryTotals[c] = { spent: 0, goal: getGoal(c) };
+      }
+      categoryTotals[c].spent += Number(t.amount) || 0;
     }
   });
 
@@ -206,37 +215,75 @@ export default function Dashboard() {
 
         {/* Categories */}
         {Object.entries(CATEGORY_CONFIG).map(([category, config]) => {
-          const spent = categoryTotals[category] || 0;
-          const pct = (spent / config.budget) * 100;
+          const { spent = 0, goal } = categoryTotals[category] || { spent: 0 };
+          const hasGoal = goal !== undefined && goal > 0;
+          const pct = hasGoal ? (spent / goal) * 100 : (spent / config.budget) * 100;
+          const isExceeded = hasGoal && spent > goal;
 
           return (
-            <View key={category} style={[styles.expenseRow, { backgroundColor: colors.card }]}>
+            <TouchableOpacity 
+              key={category} 
+              style={[styles.expenseRow, { backgroundColor: colors.card }]}
+              onPress={() => {
+                setSelectedCategory(category);
+                setIsGoalModalVisible(true);
+              }}
+            >
               <View style={[styles.iconCircle, { backgroundColor: config.color }]}>
                 <Ionicons name={config.icon} size={20} color="#fff" />
               </View>
 
               <View style={styles.categoryInfo}>
-                <Text style={[styles.categoryName, { color: colors.text }]}>
-                  {category.charAt(0).toUpperCase() + category.slice(1)}
-                </Text>
+                <View style={styles.categoryHeader}>
+                  <Text style={[styles.categoryName, { color: colors.text }]}>
+                    {category.charAt(0).toUpperCase() + category.slice(1)}
+                  </Text>
+                  {hasGoal && (
+                    <Text style={[styles.goalText, { color: isExceeded ? '#EF4444' : colors.text + '80' }]}>
+                      Goal: ₹{goal.toFixed(2)}
+                    </Text>
+                  )}
+                </View>
 
                 <View style={[styles.progressBar, { backgroundColor: colors.border }]}>
                   <View
                     style={[
                       styles.progressFill,
-                      { width: `${Math.min(pct, 100)}%`, backgroundColor: config.color },
+                      { 
+                        width: `${Math.min(pct, 100)}%`, 
+                        backgroundColor: isExceeded ? '#EF4444' : config.color,
+                      },
                     ]}
                   />
                 </View>
+                
+                {isExceeded && (
+                  <Text style={styles.exceededText}>Budget Exceeded</Text>
+                )}
               </View>
 
-              <Text style={[styles.amount, { color: colors.text }]}>
-                ₹{spent.toFixed(2)}
-              </Text>
-            </View>
+              <View style={styles.amountContainer}>
+                <Text style={[styles.amount, { color: isExceeded ? '#EF4444' : colors.text }]}>
+                  ₹{spent.toFixed(2)}
+                </Text>
+                <Ionicons name="chevron-forward" size={16} color={colors.text + '80'} />
+              </View>
+            </TouchableOpacity>
           );
         })}
       </ScrollView>
+
+      <GoalSettingModal
+        visible={isGoalModalVisible}
+        category={selectedCategory || ''}
+        currentGoal={selectedCategory ? getGoal(selectedCategory) : undefined}
+        onClose={() => setIsGoalModalVisible(false)}
+        onSave={(amount) => {
+          if (selectedCategory) {
+            setGoal(selectedCategory, amount);
+          }
+        }}
+      />
     </View>
   );
 }
@@ -272,10 +319,30 @@ const styles = StyleSheet.create({
   expenseRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: 20,
-    marginBottom: 10,
-    padding: 15,
-    borderRadius: 15,
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 8,
+  },
+  categoryHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+    width: '100%',
+  },
+  amountContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  goalText: {
+    fontSize: 12,
+    marginLeft: 8,
+  },
+  exceededText: {
+    color: '#EF4444',
+    fontSize: 12,
+    marginTop: 2,
+    fontWeight: '500',
   },
   iconCircle: {
     width: 40,
@@ -285,8 +352,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 15,
   },
-  categoryInfo: { flex: 1 },
-  categoryName: { fontWeight: 'bold', marginBottom: 5 },
-  progressBar: { height: 5, borderRadius: 3, overflow: 'hidden' },
-  amount: { fontWeight: 'bold' },
+  categoryInfo: { 
+    flex: 1,
+    marginRight: 8,
+  },
+  categoryName: { 
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
+  progressBar: { 
+    height: 5, 
+    borderRadius: 3, 
+    overflow: 'hidden',
+    marginTop: 4,
+  },
+  amount: { 
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
 });

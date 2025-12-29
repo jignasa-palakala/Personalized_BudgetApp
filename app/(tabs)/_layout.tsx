@@ -57,43 +57,45 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="index"
           options={{
-            title: "Home",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="home-outline" size={size} color={color} />
+            title: "Dashboard",
+            tabBarIcon: ({ color }) => (
+              <Ionicons name="speedometer" size={24} color={color} />
             ),
           }}
         />
-
         <Tabs.Screen
-          name="categories"
+          name="transactions"
           options={{
-            title: "Categories",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="pie-chart-outline" size={size} color={color} />
+            title: "Transactions",
+            tabBarIcon: ({ color }) => (
+              <Ionicons name="receipt" size={24} color={color} />
             ),
           }}
         />
-
         <Tabs.Screen
           name="analytics"
           options={{
             title: "Analytics",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons
-                name="stats-chart-outline"
-                size={size}
-                color={color}
-              />
+            tabBarIcon: ({ color }) => (
+              <Ionicons name="analytics" size={24} color={color} />
             ),
           }}
         />
-
         <Tabs.Screen
           name="import"
           options={{
             title: "Import",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="cloud-download-outline" size={size} color={color} />
+            tabBarIcon: ({ color }) => (
+              <Ionicons name="cloud-upload" size={24} color={color} />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="categories"
+          options={{
+            title: "Categories",
+            tabBarIcon: ({ color }) => (
+              <Ionicons name="grid" size={24} color={color} />
             ),
           }}
         />
