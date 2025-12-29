@@ -1,17 +1,27 @@
 // constants/colors.ts
 
-export type AppColors = {
+export interface AppColors {
+  // Base
   background: string;
   card: string;
   text: string;
   textSecondary: string;
-  primary: string;
-  border: string;
 
-  // Status colors
+  // Brand
+  primary: string;
+  secondary: string;
+
+  // UI
+  border: string;
+  icon: string;
+  divider: string;
+
+  // Status
   error: string;
   errorBackground: string;
   success: string;
+  successBackground: string;
+  warning: string;
   notification: string;
 
   // Inputs
@@ -20,58 +30,68 @@ export type AppColors = {
   inputPlaceholder: string;
 };
 
-/* ================= LIGHT THEME — TROPICAL PUNCH ================= */
+/* ================= LIGHT THEME — SAGE GREEN ================= */
 
 export const lightColors: AppColors = {
   // Base
-  background: "#FFF5F7",        // Tropical Punch base
-  card: "#FFFFFF",
-  text: "#1F2937",
-  textSecondary: "#6B7280",
+  background: "#E4E8DA",
+  card: "#F7F8F2",
+  text: "#1F2B1E",
+  textSecondary: "#6B705C",
 
   // Brand
-  primary: "#FF4D6D",           // Tropical Punch accent
+  primary: "#556B2F",
+  secondary: "#A3B18A",
 
   // UI
-  border: "#FBCFE8",
+  border: "#C7CEBA",
+  icon: "#4A5A32",
+  divider: "#D6DBC9",
 
   // Status
-  error: "#DC2626",
-  errorBackground: "rgba(254, 226, 226, 0.8)",
-  success: "#10B981",
-  notification: "#EF4444",
+  error: "#DC3545",
+  errorBackground: "#FEE2E2",
+  success: "#6B9E3F",
+  successBackground: "#E6F3D8",
+  warning: "#D4A017",
+  notification: "#E76F51",
 
   // Inputs
-  inputBackground: "#FFFFFF",
-  inputText: "#1F2937",
-  inputPlaceholder: "#9CA3AF",
+  inputBackground: "#ECEFE5",
+  inputText: "#1F2B1E",
+  inputPlaceholder: "#8D927E",
 };
 
-/* ================= DARK THEME — COBALT SKY ================= */
+/* ================= DARK THEME — DEEP OCEAN ================= */
 
 export const darkColors: AppColors = {
   // Base
-  background: "#0A1A2F",        // Cobalt Sky base
-  card: "#112240",
-  text: "#E5E7EB",
-  textSecondary: "#9CA3AF",
+  background: "#082F49",        // Much darker ocean
+  card: "#0C4A6E",              // Darker ocean blue
+  text: "#F0F9FF",              // Lighter text for contrast
+  textSecondary: "#BAE6FD",     // Brighter secondary
 
   // Brand
-  primary: "#3B82F6",           // Cobalt accent
+  primary: "#0EA5E9",           // Brighter blue
+  secondary: "#06B6D4",         // Brighter teal
 
   // UI
-  border: "#1E3A8A",
+  border: "#0369A1",            // Darker border
+  icon: "#38BDF8",              // Brighter icons
+  divider: "#0284C7",           // Darker divider
 
   // Status
   error: "#F87171",
   errorBackground: "rgba(127, 29, 29, 0.8)",
   success: "#34D399",
-  notification: "#EF4444",
+  successBackground: "rgba(16, 185, 129, 0.2)",
+  warning: "#FCD34D",
+  notification: "#FB923C",
 
   // Inputs
-  inputBackground: "#1E293B",
-  inputText: "#F9FAFB",
-  inputPlaceholder: "#9CA3AF",
+  inputBackground: "#0C4A6E",
+  inputText: "#F0F9FF",
+  inputPlaceholder: "#BAE6FD",
 };
 
 export type ThemeColors = AppColors;

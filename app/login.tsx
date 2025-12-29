@@ -7,15 +7,15 @@ import { Link, router } from "expo-router";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { useState } from "react";
 import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View
+    ActivityIndicator,
+    KeyboardAvoidingView,
+    Platform,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View
 } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
@@ -162,10 +162,7 @@ export default function LoginScreen() {
               style={styles.touchable}
             >
               <LinearGradient
-                colors={isDark ? 
-                  ['#4F46E5', '#7C3AED'] : 
-                  ['#6366F1', '#8B5CF6']
-                }
+                colors={isDark ? ["#0EA5E9", "#38BDF8"] : ["#556B2F", "#A3B18A"]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.gradient}
@@ -205,6 +202,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     padding: 24,
+    paddingBottom: 100,
   },
   logoContainer: {
     alignItems: 'center',

@@ -107,7 +107,7 @@ export default function TabsLayout() {
         onPress={() => router.push("/add-transaction")}
       >
         <LinearGradient
-          colors={["#4C6EF5", "#8B5CF6"]}
+          colors={scheme === "dark" ? ["#0EA5E9", "#38BDF8"] : ["#556B2F", "#A3B18A"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.fab}

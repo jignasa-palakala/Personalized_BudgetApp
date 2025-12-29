@@ -5,29 +5,29 @@ import { router } from "expo-router";
 import { doc, setDoc } from "firebase/firestore";
 import { useState } from "react";
 import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+    ActivityIndicator,
+    KeyboardAvoidingView,
+    Platform,
+    Pressable,
+    SafeAreaView,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
+    useAnimatedStyle,
+    useSharedValue,
+    withSpring,
 } from "react-native-reanimated";
 
 import { darkColors, lightColors } from "@/constants/colors";
 import {
-  auth,
-  createUserWithEmailAndPassword,
-  db,
+    auth,
+    createUserWithEmailAndPassword,
+    db,
 } from "@/firebase";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 
@@ -180,7 +180,7 @@ export default function SignupScreen() {
                 style={styles.touchable}
               >
                 <LinearGradient
-                  colors={isDark ? ["#4F46E5", "#7C3AED"] : ["#6366F1", "#8B5CF6"]}
+                  colors={isDark ? ["#0EA5E9", "#38BDF8"] : ["#556B2F", "#A3B18A"]}
                   style={styles.gradient}
                 >
                   {loading ? (
@@ -242,7 +242,7 @@ function Input({
 /* ---------- Styles ---------- */
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContainer: { flexGrow: 1, justifyContent: "center", padding: 24 },
+  scrollContainer: { flexGrow: 1, justifyContent: "center", padding: 24, paddingBottom: 100 },
   logoContainer: { alignItems: "center", marginBottom: 40 },
   title: { fontSize: 28, fontWeight: "bold", marginTop: 16 },
   subtitle: { fontSize: 16, opacity: 0.7 },

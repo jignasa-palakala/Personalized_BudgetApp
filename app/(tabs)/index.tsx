@@ -10,8 +10,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
-  View,
-  Modal,
+  View
 } from 'react-native';
 import GoalSettingModal from '../../components/GoalSettingModal';
 import { useCategoryGoals } from '../../contexts/CategoryGoalsContext';
@@ -143,11 +142,11 @@ export default function Dashboard() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <ScrollView>
+      <ScrollView contentContainerStyle={{ paddingBottom: 100 }}>
 
         {/* ======= GRADIENT HEADER ======= */}
         <LinearGradient
-          colors={["#F97316", "#EC4899"]}
+          colors={scheme === "dark" ? ["#0EA5E9", "#38BDF8"] : ["#556B2F", "#A3B18A"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.header}

@@ -4,16 +4,16 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
-    Animated,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  Animated,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
 import { darkColors, lightColors } from "@/constants/colors";
@@ -176,7 +176,7 @@ export default function AddTransaction() {
 
   return (
     <LinearGradient
-      colors={scheme === "dark" ? ["#0F172A", "#1F2937"] : ["#F0F9FF", "#ECFEFF"]}
+      colors={scheme === "dark" ? ["#082F49", "#0C4A6E"] : ["#E4E8DA", "#C7CEBA"]}
       style={{ flex: 1 }}
     >
       <SafeAreaView style={styles.container}>
@@ -295,7 +295,7 @@ export default function AddTransaction() {
               </View>
 
               {/* SAVE */}
-              <LinearGradient colors={["#064E3B", "#6EE7B7"]} style={styles.saveBtn}>
+              <LinearGradient colors={scheme === "dark" ? ["#0EA5E9", "#38BDF8"] : ["#556B2F", "#A3B18A"]} style={styles.saveBtn}>
                 <AnimatedButton onPress={saveTransaction}>
                   <Text style={styles.saveText}>
                     {loading ? "Saving..." : "Save Transaction"}
