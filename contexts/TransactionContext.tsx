@@ -1,13 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
+    createContext,
+    useContext,
+    useEffect,
+    useState,
 } from "react";
 
 import { mlCategorize } from "@/utils/mlCategorizer";
-import { smartCategorize } from "@/utils/smartCategorizer";
 
 /* ================= TYPES ================= */
 
@@ -73,11 +72,11 @@ export const TransactionProvider = ({
   }, []);
 
   /* ========== ADD TRANSACTION ========== */
-  const addTransaction = (t: Transaction) => {
+  const addTransaction = async (t: Transaction) => {
     if (!t.amount || isNaN(t.amount)) return;
 
     // If category is already set (manually selected), use it directly
-    if (t.category && t.category !== 'others') {
+    if (t.category && t.category !== 'others' && t.category !== '') {
       const newTransaction: Transaction = {
         ...t,
         id: t.id || Date.now().toString(),
@@ -86,32 +85,89 @@ export const TransactionProvider = ({
       return;
     }
 
-    // Only use smart categorization if no category was selected
-    const text = t.note || t.account || "";
-    const local = smartCategorize(text);
+    try {
+      // Use both smart categorization and ML for better accuracy
+      const text = t.note || t.account || "";
+      
+      // First try ML categorization with amount context
+      const mlResult = await mlCategorize(text, Math.abs(t.amount));
+      
+      // Create transaction with initial category
+      const newTransaction: Transaction = {
+        ...t,
+        id: t.id || Date.now().toString(),
+        category: mlResult?.category || 'other',
+      };
 
-    const newTransaction: Transaction = {
-      ...t,
-      id: t.id || Date.now().toString(),
-      category: local.category,
-    };
-
-    setTransactions(prev => [newTransaction, ...prev]);
-
-    // ML categorization as a fallback, but only if no category was manually selected
-    if (!t.category || t.category === 'others') {
-      mlCategorize(text).then(result => {
-        if (result && result.confidence >= 0.6) {
-          setTransactions(prev =>
-            prev.map(tx =>
-              tx.id === newTransaction.id
-                ? { ...tx, category: result.category }
-                : tx
-            )
+      // Update the UI immediately with the initial category
+      setTransactions(prev => [newTransaction, ...prev]);
+      
+      // If ML confidence is low, try to improve it with additional processing
+      if (!mlResult || mlResult.confidence < 0.7) {
+        // Try to enhance the category based on amount patterns
+        setTimeout(async () => {
+          const enhancedCategory = await enhanceCategoryWithAmount(
+            text,
+            Math.abs(t.amount),
+            newTransaction.category
           );
-        }
-      });
+          
+          if (enhancedCategory && enhancedCategory !== newTransaction.category) {
+            setTransactions(prev =>
+              prev.map(tx =>
+                tx.id === newTransaction.id
+                  ? { ...tx, category: enhancedCategory }
+                  : tx
+              )
+            );
+          }
+        }, 0);
+      }
+    } catch (error) {
+      console.error('Error in transaction categorization:', error);
+      // Fallback to basic transaction creation if categorization fails
+      const fallbackTransaction: Transaction = {
+        ...t,
+        id: t.id || Date.now().toString(),
+        category: t.category || 'other',
+      };
+      setTransactions(prev => [fallbackTransaction, ...prev]);
     }
+  };
+
+  // Helper function to enhance category based on amount patterns
+  const enhanceCategoryWithAmount = async (
+    text: string,
+    amount: number,
+    currentCategory: string
+  ): Promise<string> => {
+    // If amount is very small, it's likely a food or grocery item
+    if (amount > 0 && amount < 500) {
+      const lowerText = text.toLowerCase();
+      if (lowerText.includes('food') || lowerText.includes('eat') || lowerText.includes('lunch') || 
+          lowerText.includes('dinner') || lowerText.includes('breakfast') || lowerText.includes('coffee')) {
+        return 'food';
+      }
+      if (lowerText.includes('grocery') || lowerText.includes('milk') || lowerText.includes('bread') || 
+          lowerText.includes('vegetable') || lowerText.includes('fruit')) {
+        return 'groceries';
+      }
+    }
+    
+    // If amount is very large, it's likely shopping or rent
+    if (amount > 10000) {
+      const lowerText = text.toLowerCase();
+      if (lowerText.includes('rent') || lowerText.includes('house') || lowerText.includes('apartment')) {
+        return 'rent';
+      }
+      if (lowerText.includes('shop') || lowerText.includes('buy') || lowerText.includes('purchase') ||
+          lowerText.includes('amazon') || lowerText.includes('flipkart') || lowerText.includes('myntra')) {
+        return 'shopping';
+      }
+    }
+    
+    // If we couldn't enhance, return the current category
+    return currentCategory;
   };
 
   const updateTransaction = async (updatedTransaction: Transaction) => {
