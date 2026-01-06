@@ -116,8 +116,8 @@ export default function TransactionHistory() {
             {item.note || item.account || 'No description'}
           </Text>
         </View>
-        <Text style={[styles.transactionAmount, { color: amountColor }]}>
-          {amountPrefix}${Math.abs(item.amount).toFixed(2)}
+        <Text style={[styles.transactionAmount, { color: 'black' }]}>
+          {amountPrefix}₹{Math.abs(item.amount).toFixed(2)}
         </Text>
       </TouchableOpacity>
     );

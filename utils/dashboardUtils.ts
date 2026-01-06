@@ -47,3 +47,48 @@ export const getCategoryBreakdown = (
     amount: getCategoryTotal(transactions, cat),
   }));
 };
+
+// Compute monthly stats: income, expense and per-category totals
+export const computeMonthlyStats = (
+  transactions: Transaction[],
+  month: number,
+  year: number
+) => {
+  const income = transactions
+    .filter((t) => {
+      try {
+        const d = new Date(t.date);
+        return d.getMonth() === month && d.getFullYear() === year && String(t.type).toLowerCase() === 'income';
+      } catch {
+        return false;
+      }
+    })
+    .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+
+  const expense = transactions
+    .filter((t) => {
+      try {
+        const d = new Date(t.date);
+        return d.getMonth() === month && d.getFullYear() === year && String(t.type).toLowerCase() === 'expense';
+      } catch {
+        return false;
+      }
+    })
+    .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+
+  const categoryTotals: Record<string, number> = {};
+
+  transactions.forEach((t) => {
+    try {
+      const d = new Date(t.date);
+      if (d.getMonth() === month && d.getFullYear() === year && String(t.type).toLowerCase() === 'expense') {
+        const cat = normalizeCategory(t.category) || 'others';
+        categoryTotals[cat] = (categoryTotals[cat] || 0) + Number(t.amount || 0);
+      }
+    } catch {
+      // ignore invalid dates
+    }
+  });
+
+  return { income, expense, categoryTotals };
+};

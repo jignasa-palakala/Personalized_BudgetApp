@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { Tabs, useRouter } from "expo-router";
-import { Pressable, StyleSheet } from "react-native";
+import { useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import { darkColors, lightColors } from "@/constants/colors";
 import { useColorScheme } from "@/hooks/use-color-scheme";
@@ -10,6 +11,8 @@ export default function TabsLayout() {
   const router = useRouter();
   const scheme = useColorScheme();
   const colors = scheme === "dark" ? darkColors : lightColors;
+
+  const [menuVisible, setMenuVisible] = useState(false);
 
   return (
     <>
@@ -30,6 +33,15 @@ export default function TabsLayout() {
                 size={30}
                 color={colors.primary}
               />
+            </Pressable>
+          ),
+
+          headerLeft: () => (
+            <Pressable
+              onPress={() => setMenuVisible(true)}
+              style={{ marginLeft: 12 }}
+            >
+              <Ionicons name="menu" size={26} color={colors.primary} />
             </Pressable>
           ),
 
@@ -73,29 +85,11 @@ export default function TabsLayout() {
           }}
         />
         <Tabs.Screen
-          name="analytics"
-          options={{
-            title: "Analytics",
-            tabBarIcon: ({ color }) => (
-              <Ionicons name="analytics" size={24} color={color} />
-            ),
-          }}
-        />
-        <Tabs.Screen
           name="import"
           options={{
             title: "Import",
             tabBarIcon: ({ color }) => (
               <Ionicons name="cloud-upload" size={24} color={color} />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="categories"
-          options={{
-            title: "Categories",
-            tabBarIcon: ({ color }) => (
-              <Ionicons name="grid" size={24} color={color} />
             ),
           }}
         />
@@ -115,9 +109,58 @@ export default function TabsLayout() {
           <Ionicons name="add" size={38} color="#fff" />
         </LinearGradient>
       </Pressable>
+
+      <Modal
+        visible={menuVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setMenuVisible(false)}
+      >
+        <View style={styles.menuOverlay}>
+          <View style={[styles.menuContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.menuTitle, { color: colors.text }]}>Menu</Text>
+
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => { 
+                setMenuVisible(false); 
+                router.push('/(tabs)/budget');
+              }}
+            >
+              <Ionicons name="wallet" size={18} color={colors.primary} />
+              <Text style={[styles.menuItemText, { color: colors.text }]}>Budget</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => { setMenuVisible(false); router.push('/(tabs)/import'); }}
+            >
+              <Ionicons name="cloud-upload" size={18} color={colors.primary} />
+              <Text style={[styles.menuItemText, { color: colors.text }]}>Import</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => { setMenuVisible(false); router.push('/profile'); }}
+            >
+              <Ionicons name="person-circle-outline" size={18} color={colors.primary} />
+              <Text style={[styles.menuItemText, { color: colors.text }]}>Profile</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.menuClose]}
+              onPress={() => setMenuVisible(false)}
+            >
+              <Text style={{ color: colors.text + '80' }}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </>
   );
 }
+
+    // Menu Modal placed outside return's Tabs so it's rendered in layout
 
 const styles = StyleSheet.create({
   fabContainer: {
@@ -142,5 +185,37 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.4,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
+  },
+  menuOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'flex-start',
+    paddingTop: 60,
+    paddingHorizontal: 12,
+  },
+  menuContainer: {
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+  },
+  menuTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 8,
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    gap: 10,
+  },
+  menuItemText: {
+    marginLeft: 10,
+    fontSize: 16,
+  },
+  menuClose: {
+    marginTop: 12,
+    alignSelf: 'flex-end',
+    padding: 8,
   },
 });

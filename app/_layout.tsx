@@ -1,17 +1,19 @@
-import React from "react";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import React from "react";
 import { View } from "react-native";
 
 import { AuthProvider } from "@/contexts/AuthContext";
-import { TransactionProvider } from "@/contexts/TransactionContext";
+import { BudgetProvider } from '@/contexts/BudgetContext';
 import { CategoryGoalsProvider } from "@/contexts/CategoryGoalsContext";
+import { TransactionProvider } from "@/contexts/TransactionContext";
 
 export default function RootLayout() {
   return (
     <AuthProvider>
       <TransactionProvider>
         <CategoryGoalsProvider>
+          <BudgetProvider>
           <View style={{ flex: 1 }}>
             <StatusBar style="auto" />
             <Stack screenOptions={{ headerShown: false }}>
@@ -27,6 +29,7 @@ export default function RootLayout() {
             <Stack.Screen name="edit-profile" />
             </Stack>
           </View>
+          </BudgetProvider>
         </CategoryGoalsProvider>
       </TransactionProvider>
     </AuthProvider>
