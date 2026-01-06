@@ -135,7 +135,7 @@ export default function TabsLayout() {
         style={styles.fabContainer}
         onPress={() => router.push("/add-transaction")}
       >
-        <View style={[styles.fab, { backgroundColor: '#9BABB8' }]}>
+        <View style={[styles.fab, { backgroundColor: scheme === "dark" ? "#0EA5E9" : "#FF6B6B" }]}>
           <Ionicons name="add" size={38} color="#fff" />
         </View>
       </Pressable>

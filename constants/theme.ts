@@ -5,24 +5,24 @@
 
 import { Platform } from 'react-native';
 
-const tintColorLight = '#556B2F';  // Sage green for light theme
-const tintColorDark = '#0EA5E9';   // Brighter ocean blue for dark theme
+const tintColorLight = '#FF6B6B';  // Coral red for light theme
+const tintColorDark = '#0EA5E9';   // Bright ocean blue for dark theme
 
 export const Colors = {
   light: {
-    text: '#1F2B1E',
-    background: '#E4E8DA',
+    text: '#2D1B69',
+    background: '#FFF8F3',
     tint: tintColorLight,
-    icon: '#4A5A32',
-    tabIconDefault: '#6B705C',
+    icon: '#FF6B6B',
+    tabIconDefault: '#6B5B95',
     tabIconSelected: tintColorLight,
   },
   dark: {
-    text: '#F0F9FF',
-    background: '#082F49',
+    text: '#E8F4FD',
+    background: '#0A1929',
     tint: tintColorDark,
     icon: '#38BDF8',
-    tabIconDefault: '#BAE6FD',
+    tabIconDefault: '#B8E6FF',
     tabIconSelected: tintColorDark,
   },
 };

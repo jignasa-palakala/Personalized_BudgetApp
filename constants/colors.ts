@@ -29,55 +29,57 @@ interface AppColors {
   inputPlaceholder: string;
 }
 
-/* ================= LIGHT THEME — WARM PEACH ================= */
+/* ================= LIGHT THEME — TROPICAL PUNCH ================= */
 
 export const lightColors: AppColors = {
   // Base
-  background: "#FFF2EB",        // Very light peachy tint
+  background: "#FFF8F3",        // Warm cream background
   card: "#FFFFFF",              // White cards
-  text: "#3E2723",              // Dark brown for contrast
-  textSecondary: "#8D6E63",     // Muted brown
+  text: "#2D1B69",              // Deep purple for contrast
+  textSecondary: "#6B5B95",     // Muted purple
+
   // Brand
-  primary: "#9BABB8",           // Updated to #9BABB8 for headers/tabs
-  secondary: "#FFD6BA",         // Light peach
-  accent: "#9BABB8",            // Matching primary for consistency
+  primary: "#FF6B6B",           // Coral red
+  secondary: "#4ECDC4",         // Mint green
+  accent: "#FF6B6B",            // Matching primary
+
   // UI
-  border: "#9BABB8",           // Updated border to match
-  icon: "#9BABB8",             // Updated icon color
-  divider: "#E0E0E0", 
+  border: "#FFE5D9",           // Light coral border
+  icon: "#FF6B6B",             // Coral red icons
+  divider: "#F0F0F0", 
 
   // Status
-  error: "#E57373",            // Soft red
+  error: "#E74C3C",            // Red
   errorBackground: "#FFEBEE",  // Light red background
-  success: "#81C784",          // Soft green
+  success: "#27AE60",          // Green
   successBackground: "#E8F5E9", // Light green background
-  warning: "#FFB74D",          // Amber
-  notification: "#FF8A65",     // Matching primary
+  warning: "#F39C12",          // Orange
+  notification: "#FF6B6B",     // Matching primary
 
   // Inputs
   inputBackground: "#FFFFFF",   // White input background
-  inputText: "#3E2723",        // Dark text
-  inputPlaceholder: "#BCAAA4",  // Light brown placeholder
+  inputText: "#2D1B69",        // Deep purple text
+  inputPlaceholder: "#6B5B95",  // Purple placeholder
 };
 
 /* ================= DARK THEME — DEEP OCEAN ================= */
 
 export const darkColors: AppColors = {
   // Base
-  background: "#082F49",
-  card: "#0C4A6E",
-  text: "#F0F9FF",
-  textSecondary: "#BAE6FD",
+  background: "#0A1929",        // Deeper ocean blue
+  card: "#1E3A5F",              // Dark ocean card
+  text: "#E8F4FD",              // Brighter text for contrast
+  textSecondary: "#B8E6FF",     // Light blue secondary
 
   // Brand
-  primary: "#0EA5E9",
-  secondary: "#06B6D4",
-  accent: "#38BDF8",           // Added accent for consistency
+  primary: "#0EA5E9",           // Bright ocean blue
+  secondary: "#06B6D4",         // Teal accent
+  accent: "#38BDF8",            // Sky blue
 
   // UI
-  border: "#0369A1",
-  icon: "#38BDF8",
-  divider: "#0284C7",
+  border: "#0F4C75",            // Dark ocean border
+  icon: "#38BDF8",              // Sky blue icons
+  divider: "#1E3A5F",           // Dark ocean divider
 
   // Status
   error: "#F87171",
@@ -88,9 +90,9 @@ export const darkColors: AppColors = {
   notification: "#FB923C",
 
   // Inputs
-  inputBackground: "#0C4A6E",
-  inputText: "#F0F9FF",
-  inputPlaceholder: "#BAE6FD",
+  inputBackground: "#1E3A5F",      // Dark ocean input
+  inputText: "#E8F4FD",            // Bright text
+  inputPlaceholder: "#B8E6FF",      // Light blue placeholder
 };
 
 export type ThemeColors = AppColors;

@@ -200,7 +200,7 @@ export default function AddTransaction() {
 
   return (
     <LinearGradient
-      colors={scheme === "dark" ? ["#082F49", "#0C4A6E"] : ["#E4E8DA", "#C7CEBA"]}
+      colors={scheme === "dark" ? ["#0A1929", "#1E3A5F"] : ["#FFF8F3", "#FFE5D9"]}
       style={{ flex: 1 }}
     >
       <SafeAreaView style={styles.container}>
@@ -319,7 +319,7 @@ export default function AddTransaction() {
               </View>
 
               {/* SAVE */}
-              <LinearGradient colors={scheme === "dark" ? ["#0EA5E9", "#38BDF8"] : ["#556B2F", "#A3B18A"]} style={styles.saveBtn}>
+              <LinearGradient colors={scheme === "dark" ? ["#0EA5E9", "#38BDF8"] : ["#FF6B6B", "#4ECDC4"]} style={styles.saveBtn}>
                 <AnimatedButton onPress={saveTransaction}>
                   <Text style={styles.saveText}>
                     {loading ? "Saving..." : "Save Transaction"}

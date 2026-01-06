@@ -9,8 +9,10 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { darkColors, lightColors } from '../constants/colors';
 import { useBudget } from '../contexts/BudgetContext';
 import { useTransactions } from '../contexts/TransactionContext';
+import { useColorScheme } from '../hooks/use-color-scheme';
 import { computeMonthlyStats } from '../utils/dashboardUtils';
 
 /* ================= DEFAULT CATEGORY CONFIG (fallback for income and legacy categories) ================= */
@@ -43,6 +45,8 @@ export default function Dashboard() {
   const router = useRouter();
   const { transactions, addTransaction, refreshTransactions, deleteTransaction } = useTransactions();
   const { categories, savingsGoals, recurringTransactions } = useBudget();
+  const scheme = useColorScheme();
+  const colors = scheme === 'dark' ? darkColors : lightColors;
 
   const today = new Date();
   const [month, setMonth] = useState(today.getMonth());
