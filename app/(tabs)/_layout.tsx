@@ -1,8 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { Tabs, useRouter } from "expo-router";
-import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useState } from "react";
+import {
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 import { darkColors, lightColors } from "@/constants/colors";
 import { useColorScheme } from "@/hooks/use-color-scheme";
@@ -23,6 +30,15 @@ export default function TabsLayout() {
           headerShadowVisible: false,
           headerStyle: { backgroundColor: colors.background },
 
+          headerLeft: () => (
+            <Pressable
+              onPress={() => setMenuVisible(true)}
+              style={{ marginLeft: 12 }}
+            >
+              <Ionicons name="menu" size={26} color={colors.primary} />
+            </Pressable>
+          ),
+
           headerRight: () => (
             <Pressable
               onPress={() => router.push("/profile")}
@@ -36,36 +52,22 @@ export default function TabsLayout() {
             </Pressable>
           ),
 
-          headerLeft: () => (
-            <Pressable
-              onPress={() => setMenuVisible(true)}
-              style={{ marginLeft: 12 }}
-            >
-              <Ionicons name="menu" size={26} color={colors.primary} />
-            </Pressable>
-          ),
-
-          tabBarShowLabel: true,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.text + "88",
+          tabBarLabelStyle: { fontSize: 12, marginTop: -6 },
 
           tabBarStyle: {
             height: 72,
             paddingBottom: 18,
             paddingTop: 6,
-            position: "absolute",
-            bottom: 0,
-            left: 0,
-            right: 0,
-            borderTopWidth: 0.6,
             backgroundColor: colors.card,
             borderTopColor: colors.border,
+            borderTopWidth: 0.6,
             elevation: 12,
           },
-
-          tabBarLabelStyle: { fontSize: 12, marginTop: -6 },
         }}
       >
+        {/* DASHBOARD */}
         <Tabs.Screen
           name="index"
           options={{
@@ -75,6 +77,8 @@ export default function TabsLayout() {
             ),
           }}
         />
+
+        {/* TRANSACTIONS */}
         <Tabs.Screen
           name="transactions"
           options={{
@@ -84,6 +88,8 @@ export default function TabsLayout() {
             ),
           }}
         />
+
+        {/* IMPORT */}
         <Tabs.Screen
           name="import"
           options={{
@@ -93,65 +99,107 @@ export default function TabsLayout() {
             ),
           }}
         />
+
+        {/* ✅ CATEGORIES TAB */}
+        <Tabs.Screen
+          name="categories"
+          options={{
+            title: "Categories",
+            tabBarIcon: ({ color }) => (
+              <Ionicons name="grid" size={24} color={color} />
+            ),
+          }}
+        />
+
+        {/* ✅ ANALYTICS TAB */}
+        <Tabs.Screen
+          name="analytics"
+          options={{
+            title: "Analytics",
+            tabBarIcon: ({ color }) => (
+              <Ionicons name="stats-chart" size={24} color={color} />
+            ),
+          }}
+        />
+
+        {/* ❌ HIDE ALL BUDGET ROUTES */}
+        <Tabs.Screen name="budget/index" options={{ href: null }} />
+        <Tabs.Screen name="budget/alerts" options={{ href: null }} />
+        <Tabs.Screen name="budget/savings" options={{ href: null }} />
+        <Tabs.Screen name="budget/recurring" options={{ href: null }} />
+        <Tabs.Screen name="budget/categories" options={{ href: null }} />
       </Tabs>
 
-      {/* FLOATING ADD BUTTON — RIGHT ABOVE TABS */}
+      {/* FLOATING ADD BUTTON */}
       <Pressable
         style={styles.fabContainer}
         onPress={() => router.push("/add-transaction")}
       >
         <LinearGradient
-          colors={scheme === "dark" ? ["#0EA5E9", "#38BDF8"] : ["#556B2F", "#A3B18A"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
+          colors={
+            scheme === "dark"
+              ? ["#0EA5E9", "#38BDF8"]
+              : ["#556B2F", "#A3B18A"]
+          }
           style={styles.fab}
         >
           <Ionicons name="add" size={38} color="#fff" />
         </LinearGradient>
       </Pressable>
 
+      {/* MENU */}
       <Modal
         visible={menuVisible}
-        transparent={true}
+        transparent
         animationType="fade"
         onRequestClose={() => setMenuVisible(false)}
       >
         <View style={styles.menuOverlay}>
-          <View style={[styles.menuContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.menuTitle, { color: colors.text }]}>Menu</Text>
+          <View
+            style={[
+              styles.menuContainer,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.menuTitle, { color: colors.text }]}>
+              Menu
+            </Text>
 
             <TouchableOpacity
               style={styles.menuItem}
-              onPress={() => { 
-                setMenuVisible(false); 
-                router.push('/(tabs)/budget');
+              onPress={() => {
+                setMenuVisible(false);
+                router.push("/(tabs)/budget");
               }}
             >
               <Ionicons name="wallet" size={18} color={colors.primary} />
-              <Text style={[styles.menuItemText, { color: colors.text }]}>Budget</Text>
+              <Text style={[styles.menuItemText, { color: colors.text }]}>
+                Budget
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={styles.menuItem}
-              onPress={() => { setMenuVisible(false); router.push('/(tabs)/import'); }}
+              onPress={() => {
+                setMenuVisible(false);
+                router.push("/profile");
+              }}
             >
-              <Ionicons name="cloud-upload" size={18} color={colors.primary} />
-              <Text style={[styles.menuItemText, { color: colors.text }]}>Import</Text>
+              <Ionicons
+                name="person-circle-outline"
+                size={18}
+                color={colors.primary}
+              />
+              <Text style={[styles.menuItemText, { color: colors.text }]}>
+                Profile
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.menuItem}
-              onPress={() => { setMenuVisible(false); router.push('/profile'); }}
-            >
-              <Ionicons name="person-circle-outline" size={18} color={colors.primary} />
-              <Text style={[styles.menuItemText, { color: colors.text }]}>Profile</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.menuClose]}
+              style={styles.menuClose}
               onPress={() => setMenuVisible(false)}
             >
-              <Text style={{ color: colors.text + '80' }}>Close</Text>
+              <Text style={{ color: colors.text + "80" }}>Close</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -160,36 +208,24 @@ export default function TabsLayout() {
   );
 }
 
-    // Menu Modal placed outside return's Tabs so it's rendered in layout
-
 const styles = StyleSheet.create({
   fabContainer: {
     position: "absolute",
-
-    // 👇 Keeps it above tab bar & to the right
-    bottom: 95,       // adjust higher/lower if needed
+    bottom: 95,
     right: 24,
-
     zIndex: 20,
   },
-
   fab: {
     width: 74,
     height: 74,
     borderRadius: 37,
     justifyContent: "center",
     alignItems: "center",
-
     elevation: 16,
-    shadowColor: "#000",
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
   },
   menuOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'flex-start',
+    backgroundColor: "rgba(0,0,0,0.4)",
     paddingTop: 60,
     paddingHorizontal: 12,
   },
@@ -200,22 +236,21 @@ const styles = StyleSheet.create({
   },
   menuTitle: {
     fontSize: 18,
-    fontWeight: '700',
-    marginBottom: 8,
+    fontWeight: "600",
+    marginBottom: 12,
   },
   menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingVertical: 10,
-    gap: 10,
   },
   menuItemText: {
     marginLeft: 10,
-    fontSize: 16,
+    fontSize: 15,
   },
   menuClose: {
-    marginTop: 12,
-    alignSelf: 'flex-end',
-    padding: 8,
+    alignItems: "center",
+    marginTop: 10,
+    paddingVertical: 6,
   },
 });
