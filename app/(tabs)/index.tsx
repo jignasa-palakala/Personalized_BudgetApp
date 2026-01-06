@@ -46,7 +46,7 @@ const DEFAULT_CATEGORY_CONFIG: Record<
 export default function Dashboard() {
   const router = useRouter();
   const { transactions, refreshTransactions } = useTransactions();
-  const { categories } = useBudget();
+  const { categories, savingsGoals, recurringTransactions } = useBudget();
   const { goals, setGoal, getGoal } = useCategoryGoals();
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [isGoalModalVisible, setIsGoalModalVisible] = useState(false);
@@ -157,6 +157,39 @@ export default function Dashboard() {
   }, [categories]);
 
   const leftPercent = income > 0 ? (balance / income) * 100 : 0;
+
+  // Get upcoming recurring transactions (next 7 days)
+  const upcomingRecurring = useMemo(() => {
+    const now = new Date();
+    return recurringTransactions
+      .filter(rt => {
+        try {
+          const nextDate = new Date(rt.nextDate);
+          const daysDiff = (nextDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24);
+          return daysDiff >= 0 && daysDiff <= 7;
+        } catch {
+          return false;
+        }
+      })
+      .sort((a, b) => new Date(a.nextDate).getTime() - new Date(b.nextDate).getTime())
+      .slice(0, 3); // Show top 3 upcoming
+  }, [recurringTransactions]);
+
+  // Get active savings goals with progress
+  const activeSavingsGoals = useMemo(() => {
+    return savingsGoals
+      .filter(g => g.currentAmount < g.targetAmount)
+      .sort((a, b) => (b.currentAmount / b.targetAmount) - (a.currentAmount / a.targetAmount))
+      .slice(0, 3); // Show top 3
+  }, [savingsGoals]);
+
+  // Get budget alerts (categories exceeding 90% of limit)
+  const budgetAlerts = useMemo(() => {
+    return categories.filter(cat => {
+      const percentage = cat.limit > 0 ? (cat.spent / cat.limit) * 100 : 0;
+      return percentage >= 90;
+    }).slice(0, 3); // Show top 3 alerts
+  }, [categories]);
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -298,6 +331,103 @@ export default function Dashboard() {
             </TouchableOpacity>
           );
         })}
+
+        {/* Savings Goals Section */}
+        {activeSavingsGoals.length > 0 && (
+          <View style={{ marginTop: 24, marginHorizontal: 20 }}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Savings Goals</Text>
+            {activeSavingsGoals.map(goal => {
+              const progress = (goal.currentAmount / goal.targetAmount) * 100;
+              return (
+                <TouchableOpacity
+                  key={goal.id}
+                  style={[styles.goalCard, { backgroundColor: colors.card }]}
+                  onPress={() => router.push('/(tabs)/budget/savings')}
+                >
+                  <View style={styles.goalHeader}>
+                    <Text style={[styles.goalName, { color: colors.text }]}>{goal.name}</Text>
+                    <Text style={[styles.goalAmount, { color: colors.primary }]}>
+                      ₹{goal.currentAmount.toFixed(0)} / ₹{goal.targetAmount.toFixed(0)}
+                    </Text>
+                  </View>
+                  <View style={[styles.progressBar, { backgroundColor: colors.border }]}>
+                    <View
+                      style={[
+                        styles.progressFill,
+                        {
+                          width: `${Math.min(progress, 100)}%`,
+                          backgroundColor: colors.primary,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text style={[styles.goalProgress, { color: colors.text + '80' }]}>
+                    {progress.toFixed(1)}% complete
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
+        {/* Upcoming Recurring Transactions */}
+        {upcomingRecurring.length > 0 && (
+          <View style={{ marginTop: 24, marginHorizontal: 20 }}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Upcoming Recurring</Text>
+            {upcomingRecurring.map(rt => (
+              <TouchableOpacity
+                key={rt.id}
+                style={[styles.recurringCard, { backgroundColor: colors.card }]}
+                onPress={() => router.push('/(tabs)/budget/recurring')}
+              >
+                <View style={styles.recurringInfo}>
+                  <Ionicons
+                    name={rt.type === 'expense' ? 'arrow-down-circle' : 'arrow-up-circle'}
+                    size={20}
+                    color={rt.type === 'expense' ? '#EF4444' : '#10B981'}
+                  />
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={[styles.recurringTitle, { color: colors.text }]}>
+                      {rt.description || rt.category}
+                    </Text>
+                    <Text style={[styles.recurringMeta, { color: colors.text + '80' }]}>
+                      ₹{rt.amount.toFixed(2)} • {rt.frequency} • {new Date(rt.nextDate).toLocaleDateString()}
+                    </Text>
+                  </View>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {/* Budget Alerts */}
+        {budgetAlerts.length > 0 && (
+          <View style={{ marginTop: 24, marginHorizontal: 20 }}>
+            <Text style={[styles.sectionTitle, { color: '#EF4444' }]}>Budget Alerts</Text>
+            {budgetAlerts.map(cat => {
+              const percentage = (cat.spent / cat.limit) * 100;
+              return (
+                <TouchableOpacity
+                  key={cat.id}
+                  style={[styles.alertCard, { backgroundColor: '#FEE2E2', borderLeftColor: '#EF4444' }]}
+                  onPress={() => router.push('/(tabs)/budget/alerts')}
+                >
+                  <View style={styles.alertInfo}>
+                    <Ionicons name="warning" size={20} color="#EF4444" />
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                      <Text style={[styles.alertTitle, { color: '#991B1B' }]}>
+                        {cat.name} - {percentage.toFixed(0)}% used
+                      </Text>
+                      <Text style={[styles.alertMeta, { color: '#991B1B' + '80' }]}>
+                        ₹{cat.spent.toFixed(0)} / ₹{cat.limit.toFixed(0)}
+                      </Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
       </ScrollView>
 
       <GoalSettingModal
@@ -396,5 +526,68 @@ const styles = StyleSheet.create({
   amount: { 
     fontWeight: 'bold',
     fontSize: 14,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 12,
+  },
+  goalCard: {
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  goalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  goalName: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  goalAmount: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  goalProgress: {
+    fontSize: 12,
+    marginTop: 4,
+  },
+  recurringCard: {
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  recurringInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  recurringTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  recurringMeta: {
+    fontSize: 13,
+  },
+  alertCard: {
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 12,
+    borderLeftWidth: 4,
+  },
+  alertInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  alertTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  alertMeta: {
+    fontSize: 13,
   },
 });

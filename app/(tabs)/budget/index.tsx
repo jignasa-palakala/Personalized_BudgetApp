@@ -1,8 +1,11 @@
 import { darkColors, lightColors } from '@/constants/colors';
+import { useBudget } from '@/contexts/BudgetContext';
+import { useTransactions } from '@/contexts/TransactionContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { useMemo } from 'react';
 import { Dimensions, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 const { width } = Dimensions.get('window');
@@ -46,6 +49,56 @@ export default function BudgetScreen() {
   const scheme = useColorScheme();
   const colors = scheme === 'dark' ? darkColors : lightColors;
   const router = useRouter();
+  const { transactions } = useTransactions();
+  const { categories, savingsGoals, recurringTransactions } = useBudget();
+
+  // Calculate quick stats
+  const quickStats = useMemo(() => {
+    const now = new Date();
+    const currentMonth = now.getMonth();
+    const currentYear = now.getFullYear();
+
+    // Calculate this month's expenses
+    const thisMonthExpenses = transactions
+      .filter(t => {
+        const txDate = new Date(t.date);
+        return (
+          txDate.getMonth() === currentMonth &&
+          txDate.getFullYear() === currentYear &&
+          t.type === 'expense'
+        );
+      })
+      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+    // Calculate total saved (sum of all savings goals)
+    const totalSaved = savingsGoals.reduce((sum, goal) => sum + (goal.currentAmount || 0), 0);
+
+    // Calculate total budget limits
+    const totalBudget = categories.reduce((sum, cat) => sum + (cat.limit || 0), 0);
+
+    // Calculate total spent this month
+    const totalSpent = categories.reduce((sum, cat) => sum + (cat.spent || 0), 0);
+
+    // Calculate upcoming recurring transactions (next 7 days)
+    const upcomingRecurring = recurringTransactions.filter(rt => {
+      try {
+        const nextDate = new Date(rt.nextDate);
+        const daysDiff = (nextDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24);
+        return daysDiff >= 0 && daysDiff <= 7;
+      } catch {
+        return false;
+      }
+    }).length;
+
+    return {
+      thisMonthExpenses,
+      totalSaved,
+      totalBudget,
+      totalSpent,
+      remainingBudget: totalBudget - totalSpent,
+      upcomingRecurring,
+    };
+  }, [transactions, categories, savingsGoals, recurringTransactions]);
 
   const features = [
     {
@@ -98,14 +151,59 @@ export default function BudgetScreen() {
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Quick Stats</Text>
           <View style={styles.statsGrid}>
             <View style={[styles.statCard, { backgroundColor: colors.primary + '10' }]}>
-              <Text style={[styles.statValue, { color: colors.primary }]}>₹0</Text>
+              <Ionicons name="calendar-outline" size={20} color={colors.primary} style={{ marginBottom: 4 }} />
+              <Text style={[styles.statValue, { color: colors.primary }]}>
+                ₹{quickStats.thisMonthExpenses.toFixed(0)}
+              </Text>
               <Text style={[styles.statLabel, { color: colors.text + '80' }]}>This Month</Text>
             </View>
             <View style={[styles.statCard, { backgroundColor: '#4CAF5010' }]}>
-              <Text style={[styles.statValue, { color: '#4CAF50' }]}>₹0</Text>
+              <Ionicons name="wallet-outline" size={20} color="#4CAF50" style={{ marginBottom: 4 }} />
+              <Text style={[styles.statValue, { color: '#4CAF50' }]}>
+                ₹{quickStats.totalSaved.toFixed(0)}
+              </Text>
               <Text style={[styles.statLabel, { color: colors.text + '80' }]}>Saved</Text>
             </View>
           </View>
+          
+          <View style={styles.statsGrid}>
+            <View style={[styles.statCard, { backgroundColor: '#FF980010' }]}>
+              <Ionicons name="pricetag-outline" size={20} color="#FF9800" style={{ marginBottom: 4 }} />
+              <Text style={[styles.statValue, { color: '#FF9800' }]}>
+                ₹{quickStats.totalSpent.toFixed(0)}
+              </Text>
+              <Text style={[styles.statLabel, { color: colors.text + '80' }]}>Spent</Text>
+            </View>
+            <View style={[styles.statCard, { backgroundColor: '#2196F310' }]}>
+              <Ionicons name="repeat-outline" size={20} color="#2196F3" style={{ marginBottom: 4 }} />
+              <Text style={[styles.statValue, { color: '#2196F3' }]}>
+                {quickStats.upcomingRecurring}
+              </Text>
+              <Text style={[styles.statLabel, { color: colors.text + '80' }]}>Upcoming</Text>
+            </View>
+          </View>
+
+          {quickStats.totalBudget > 0 && (
+            <View style={[styles.budgetProgress, { backgroundColor: colors.background }]}>
+              <View style={styles.budgetProgressHeader}>
+                <Text style={[styles.budgetProgressLabel, { color: colors.text }]}>Budget Progress</Text>
+                <Text style={[styles.budgetProgressAmount, { color: colors.text + '80' }]}>
+                  ₹{quickStats.remainingBudget.toFixed(0)} remaining
+                </Text>
+              </View>
+              <View style={[styles.progressBar, { backgroundColor: colors.text + '20' }]}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${Math.min(100, (quickStats.totalSpent / quickStats.totalBudget) * 100)}%`,
+                      backgroundColor: quickStats.totalSpent > quickStats.totalBudget ? '#F44336' : colors.primary,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+          )}
         </View>
       </ScrollView>
     </View>
@@ -206,5 +304,32 @@ const styles = StyleSheet.create({
   statLabel: {
     fontSize: 13,
     fontFamily: 'System',
+  },
+  budgetProgress: {
+    marginTop: 16,
+    padding: 16,
+    borderRadius: 12,
+  },
+  budgetProgressHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  budgetProgressLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  budgetProgressAmount: {
+    fontSize: 13,
+  },
+  progressBar: {
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 4,
   },
 });

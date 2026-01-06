@@ -42,7 +42,7 @@ const DEFAULT_CATEGORY_CONFIG: Record<
 export default function Dashboard() {
   const router = useRouter();
   const { transactions, addTransaction, refreshTransactions, deleteTransaction } = useTransactions();
-  const { categories } = useBudget();
+  const { categories, savingsGoals, recurringTransactions } = useBudget();
 
   const today = new Date();
   const [month, setMonth] = useState(today.getMonth());
@@ -91,6 +91,39 @@ export default function Dashboard() {
 
   const balance = income - expense;
   const leftPercent = income > 0 ? balance / income : 0;
+
+  // Get upcoming recurring transactions (next 7 days)
+  const upcomingRecurring = useMemo(() => {
+    const now = new Date();
+    return recurringTransactions
+      .filter(rt => {
+        try {
+          const nextDate = new Date(rt.nextDate);
+          const daysDiff = (nextDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24);
+          return daysDiff >= 0 && daysDiff <= 7;
+        } catch {
+          return false;
+        }
+      })
+      .sort((a, b) => new Date(a.nextDate).getTime() - new Date(b.nextDate).getTime())
+      .slice(0, 3);
+  }, [recurringTransactions]);
+
+  // Get active savings goals
+  const activeSavingsGoals = useMemo(() => {
+    return savingsGoals
+      .filter(g => g.currentAmount < g.targetAmount)
+      .sort((a, b) => (b.currentAmount / b.targetAmount) - (a.currentAmount / a.targetAmount))
+      .slice(0, 3);
+  }, [savingsGoals]);
+
+  // Get budget alerts
+  const budgetAlerts = useMemo(() => {
+    return categories.filter(cat => {
+      const percentage = cat.limit > 0 ? (cat.spent / cat.limit) * 100 : 0;
+      return percentage >= 90;
+    }).slice(0, 3);
+  }, [categories]);
 
   return (
     <View style={styles.root}>
@@ -349,6 +382,73 @@ export default function Dashboard() {
             </Text>
           </View>
         </View>
+
+        {/* Savings Goals Section */}
+        {activeSavingsGoals.length > 0 && (
+          <View style={{ marginTop: 24, marginBottom: 24 }}>
+            <Text style={styles.sectionHeader}>Savings Goals</Text>
+            {activeSavingsGoals.map(goal => {
+              const progress = (goal.currentAmount / goal.targetAmount) * 100;
+              return (
+                <View key={goal.id} style={styles.expenseRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.catName}>{goal.name}</Text>
+                    <Text style={{ fontSize: 12, color: '#6B7280', marginTop: 4 }}>
+                      ₹{goal.currentAmount.toFixed(0)} / ₹{goal.targetAmount.toFixed(0)} ({progress.toFixed(1)}%)
+                    </Text>
+                    <View style={styles.catBarBg}>
+                      <View
+                        style={[
+                          styles.catBarFill,
+                          { width: `${Math.min(progress, 100)}%`, backgroundColor: '#10B981' },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
+
+        {/* Upcoming Recurring Transactions */}
+        {upcomingRecurring.length > 0 && (
+          <View style={{ marginTop: 24, marginBottom: 24 }}>
+            <Text style={styles.sectionHeader}>Upcoming Recurring</Text>
+            {upcomingRecurring.map(rt => (
+              <View key={rt.id} style={styles.expenseRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.catName}>{rt.description || rt.category}</Text>
+                  <Text style={{ fontSize: 12, color: '#6B7280', marginTop: 4 }}>
+                    ₹{rt.amount.toFixed(2)} • {rt.frequency} • {new Date(rt.nextDate).toLocaleDateString()}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {/* Budget Alerts */}
+        {budgetAlerts.length > 0 && (
+          <View style={{ marginTop: 24, marginBottom: 24 }}>
+            <Text style={[styles.sectionHeader, { color: '#EF4444' }]}>⚠️ Budget Alerts</Text>
+            {budgetAlerts.map(cat => {
+              const percentage = (cat.spent / cat.limit) * 100;
+              return (
+                <View key={cat.id} style={[styles.expenseRow, { borderLeftWidth: 4, borderLeftColor: '#EF4444' }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.catName, { color: '#991B1B' }]}>
+                      {cat.name} - {percentage.toFixed(0)}% used
+                    </Text>
+                    <Text style={{ fontSize: 12, color: '#991B1B', marginTop: 4 }}>
+                      ₹{cat.spent.toFixed(0)} / ₹{cat.limit.toFixed(0)}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
       </ScrollView>
       <View style={[styles.bottomNav, { position: 'absolute', bottom: 0, left: 0, right: 0 }]}>
         <TouchableOpacity

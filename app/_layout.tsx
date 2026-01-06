@@ -7,6 +7,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { BudgetProvider } from '@/contexts/BudgetContext';
 import { CategoryGoalsProvider } from "@/contexts/CategoryGoalsContext";
 import { TransactionProvider } from "@/contexts/TransactionContext";
+import RecurringTransactionProcessor from "@/components/RecurringTransactionProcessor";
 
 export default function RootLayout() {
   return (
@@ -14,6 +15,7 @@ export default function RootLayout() {
       <TransactionProvider>
         <CategoryGoalsProvider>
           <BudgetProvider>
+          <RecurringTransactionProcessor />
           <View style={{ flex: 1 }}>
             <StatusBar style="auto" />
             <Stack screenOptions={{ headerShown: false }}>

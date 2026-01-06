@@ -74,6 +74,7 @@ type BudgetContextType = {
   addRecurringTransaction: (transaction: Omit<RecurringTransaction, 'id'>) => void;
   updateRecurringTransaction: (id: string, updates: Partial<RecurringTransaction>) => void;
   deleteRecurringTransaction: (id: string) => void;
+  processRecurringTransactions: (addTransaction: (t: Transaction) => Promise<void>) => Promise<number>; // Process due recurring transactions
   
   // Savings Goals
   savingsGoals: SavingsGoal[];
@@ -83,7 +84,7 @@ type BudgetContextType = {
   addToSavings: (goalId: string, amount: number) => void;
   
   // Budget Alerts
-  checkBudgetAlerts: () => void;
+  checkBudgetAlerts: () => Promise<{ alerts: string[]; notificationsSent: number }>; // Return alerts info
 };
 
 const BudgetContext = createContext<BudgetContextType | undefined>(undefined);
@@ -230,6 +231,102 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     await saveData(STORAGE_KEYS.RECURRING_TRANSACTIONS, updatedTransactions);
   };
 
+  // Process recurring transactions that are due and add them to transaction history
+  const processRecurringTransactions = useCallback(async (
+    addTransaction: (t: Transaction) => Promise<void>
+  ): Promise<number> => {
+    const now = new Date();
+    let processedCount = 0;
+
+    const updatedRecurring = await Promise.all(
+      recurringTransactions.map(async (rt) => {
+        try {
+          // Parse date in YYYY-MM-DD format
+          let nextDate: Date;
+          if (rt.nextDate.includes('-')) {
+            // YYYY-MM-DD format
+            const [year, month, day] = rt.nextDate.split('-').map(Number);
+            nextDate = new Date(year, month - 1, day);
+          } else {
+            nextDate = new Date(rt.nextDate);
+          }
+          
+          // Set time to start of day for comparison
+          nextDate.setHours(0, 0, 0, 0);
+          const today = new Date(now);
+          today.setHours(0, 0, 0, 0);
+          
+          if (isNaN(nextDate.getTime())) return rt;
+
+          // Check if the recurring transaction is due (nextDate is today or in the past)
+          const isDue = nextDate.getTime() <= today.getTime();
+
+          if (isDue) {
+            // Create transaction from recurring - use the due date, not current time
+            const transactionDate = new Date(nextDate);
+            // Set to current time but keep the date
+            const nowTime = new Date();
+            transactionDate.setHours(nowTime.getHours(), nowTime.getMinutes(), nowTime.getSeconds());
+            
+            const newTransaction: Transaction = {
+              id: `${rt.id}-${transactionDate.getTime()}`,
+              type: rt.type,
+              amount: rt.amount,
+              category: rt.category,
+              account: 'default',
+              date: transactionDate.getTime(),
+              note: rt.description || `Recurring: ${rt.category}`,
+            };
+
+            // Add to transaction history
+            await addTransaction(newTransaction);
+            processedCount++;
+
+            // Calculate next date based on frequency
+            let nextDueDate = new Date(nextDate);
+            switch (rt.frequency) {
+              case 'daily':
+                nextDueDate.setDate(nextDueDate.getDate() + 1);
+                break;
+              case 'weekly':
+                nextDueDate.setDate(nextDueDate.getDate() + 7);
+                break;
+              case 'monthly':
+                nextDueDate.setMonth(nextDueDate.getMonth() + 1);
+                break;
+            }
+
+            // Check if end date has passed
+            if (rt.endDate) {
+              const endDate = new Date(rt.endDate);
+              if (nextDueDate > endDate) {
+                // Don't update nextDate, transaction has ended
+                return rt;
+              }
+            }
+
+            // Update next date - format as YYYY-MM-DD
+            const year = nextDueDate.getFullYear();
+            const month = String(nextDueDate.getMonth() + 1).padStart(2, '0');
+            const day = String(nextDueDate.getDate()).padStart(2, '0');
+            return { ...rt, nextDate: `${year}-${month}-${day}` };
+          }
+
+          return rt;
+        } catch (error) {
+          console.error('Error processing recurring transaction:', error);
+          return rt;
+        }
+      })
+    );
+
+    // Update recurring transactions with new next dates
+    setRecurringTransactions(updatedRecurring);
+    await saveData(STORAGE_KEYS.RECURRING_TRANSACTIONS, updatedRecurring);
+
+    return processedCount;
+  }, [recurringTransactions, saveData]);
+
   // Schedule notification for recurring transaction
   const scheduleNotification = async (transaction: RecurringTransaction) => {
   try {
@@ -314,9 +411,11 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   };
 
-  // Budget Alerts
-  const checkBudgetAlerts = useCallback(async () => {
+  // Budget Alerts - Returns alerts info for UI feedback
+  const checkBudgetAlerts = useCallback(async (): Promise<{ alerts: string[]; notificationsSent: number }> => {
     const now = new Date();
+    const alerts: string[] = [];
+    let notificationsSent = 0;
     
     // Check for upcoming recurring transactions
     for (const tx of recurringTransactions) {
@@ -326,20 +425,22 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         
         const daysUntilDue = Math.ceil((nextDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
         
-        if (daysUntilDue <= 1) {
-                try {
-                  const Notifications = await import('expo-notifications');
-                  await Notifications.scheduleNotificationAsync({
-                    content: {
-                      title: 'Upcoming Transaction',
-                      body: `${tx.type === 'expense' ? 'Expense' : 'Income'} of ₹${tx.amount.toFixed(2)} for ${tx.description} is due soon.`,
-                      data: { transactionId: tx.id },
-                    },
-                    trigger: { seconds: 60 },
-                  });
-                } catch (e) {
-                  console.warn('Unable to schedule transaction alert:', e);
-                }
+        if (daysUntilDue <= 1 && daysUntilDue >= 0) {
+          alerts.push(`Upcoming ${tx.type}: ₹${tx.amount.toFixed(2)} for ${tx.description || tx.category} (${daysUntilDue === 0 ? 'today' : 'tomorrow'})`);
+          try {
+            const Notifications = await import('expo-notifications');
+            await Notifications.scheduleNotificationAsync({
+              content: {
+                title: 'Upcoming Transaction',
+                body: `${tx.type === 'expense' ? 'Expense' : 'Income'} of ₹${tx.amount.toFixed(2)} for ${tx.description || tx.category} is due soon.`,
+                data: { transactionId: tx.id },
+              },
+              trigger: { seconds: 60 },
+            });
+            notificationsSent++;
+          } catch (e) {
+            console.warn('Unable to schedule transaction alert:', e);
+          }
         }
       } catch (error) {
         console.error('Error scheduling transaction alert:', error);
@@ -349,26 +450,33 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     // Check category budgets
     for (const category of categories) {
       try {
-        const percentage = (category.spent / category.limit) * 100;
+        const percentage = category.limit > 0 ? (category.spent / category.limit) * 100 : 0;
         if (percentage >= 90) {
-            try {
-              const Notifications = await import('expo-notifications');
-              await Notifications.scheduleNotificationAsync({
-                content: {
-                  title: 'Budget Limit Alert',
-                  body: `You've spent ${Math.round(percentage)}% of your ${category.name} budget!`,
-                  data: { categoryId: category.id },
-                },
-                trigger: { seconds: 60 },
-              });
-            } catch (e) {
-              console.warn('Unable to schedule budget alert:', e);
-            }
+          alerts.push(`${category.name} budget: ${Math.round(percentage)}% used (₹${category.spent.toFixed(2)} / ₹${category.limit.toFixed(2)})`);
+          if (percentage >= 100) {
+            alerts.push(`⚠️ ${category.name} budget EXCEEDED!`);
+          }
+          try {
+            const Notifications = await import('expo-notifications');
+            await Notifications.scheduleNotificationAsync({
+              content: {
+                title: 'Budget Limit Alert',
+                body: `You've spent ${Math.round(percentage)}% of your ${category.name} budget!`,
+                data: { categoryId: category.id },
+              },
+              trigger: { seconds: 60 },
+            });
+            notificationsSent++;
+          } catch (e) {
+            console.warn('Unable to schedule budget alert:', e);
+          }
         }
       } catch (error) {
         console.error('Error scheduling budget alert:', error);
       }
     }
+
+    return { alerts, notificationsSent };
   }, [categories, recurringTransactions]);
 
   // Run budget alerts check periodically
@@ -396,6 +504,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     addRecurringTransaction,
     updateRecurringTransaction,
     deleteRecurringTransaction,
+    processRecurringTransactions,
     savingsGoals,
     addSavingsGoal,
     updateSavingsGoal,
@@ -413,6 +522,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     addRecurringTransaction,
     updateRecurringTransaction,
     deleteRecurringTransaction,
+    processRecurringTransactions,
     addSavingsGoal,
     updateSavingsGoal,
     deleteSavingsGoal,
