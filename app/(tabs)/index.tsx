@@ -13,6 +13,7 @@ import {
   View
 } from 'react-native';
 import GoalSettingModal from '../../components/GoalSettingModal';
+import { useBudget } from '../../contexts/BudgetContext';
 import { useCategoryGoals } from '../../contexts/CategoryGoalsContext';
 
 import { darkColors, lightColors } from '@/constants/colors';
@@ -24,8 +25,8 @@ import {
   exportToJson
 } from '../../utils/exportUtils';
 
-/* ================= CATEGORY CONFIG ================= */
-const CATEGORY_CONFIG: Record<
+/* ================= DEFAULT CATEGORY CONFIG (fallback for legacy categories) ================= */
+const DEFAULT_CATEGORY_CONFIG: Record<
   string,
   { budget: number; icon: keyof typeof Ionicons.glyphMap; color: string }
 > = {
@@ -45,6 +46,7 @@ const CATEGORY_CONFIG: Record<
 export default function Dashboard() {
   const router = useRouter();
   const { transactions, refreshTransactions } = useTransactions();
+  const { categories } = useBudget();
   const { goals, setGoal, getGoal } = useCategoryGoals();
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [isGoalModalVisible, setIsGoalModalVisible] = useState(false);
@@ -138,6 +140,22 @@ export default function Dashboard() {
     }
   });
 
+  // Create merged category config: budget categories + default categories
+  const mergedCategoryConfig = useMemo(() => {
+    const config: typeof DEFAULT_CATEGORY_CONFIG = { ...DEFAULT_CATEGORY_CONFIG };
+    
+    // Add budget categories to config
+    categories.forEach(cat => {
+      config[cat.name.toLowerCase()] = {
+        budget: cat.limit,
+        icon: (cat.icon || 'pricetag') as keyof typeof Ionicons.glyphMap,
+        color: cat.color || '#4CAF50',
+      };
+    });
+    
+    return config;
+  }, [categories]);
+
   const leftPercent = income > 0 ? (balance / income) * 100 : 0;
 
   return (
@@ -213,11 +231,16 @@ export default function Dashboard() {
         </View>
 
         {/* Categories */}
-        {Object.entries(CATEGORY_CONFIG).map(([category, config]) => {
+        {Object.entries(mergedCategoryConfig).map(([category, config]) => {
           const { spent = 0, goal } = categoryTotals[category] || { spent: 0 };
           const hasGoal = goal !== undefined && goal > 0;
-          const pct = hasGoal ? (spent / goal) * 100 : (spent / config.budget) * 100;
-          const isExceeded = hasGoal && spent > goal;
+          const budgetLimit = config.budget || 0;
+          const pct = hasGoal ? (spent / goal) * 100 : (budgetLimit > 0 ? (spent / budgetLimit) * 100 : 0);
+          const isExceeded = hasGoal ? (spent > goal) : (budgetLimit > 0 && spent > budgetLimit);
+          
+          // Show all budget categories, but only show default categories if they have spending
+          const isBudgetCategory = categories.some(c => c.name.toLowerCase() === category);
+          if (!isBudgetCategory && spent <= 0) return null;
 
           return (
             <TouchableOpacity 
@@ -240,6 +263,11 @@ export default function Dashboard() {
                   {hasGoal && (
                     <Text style={[styles.goalText, { color: isExceeded ? '#EF4444' : colors.text + '80' }]}>
                       Goal: ₹{goal.toFixed(2)}
+                    </Text>
+                  )}
+                  {!hasGoal && budgetLimit > 0 && (
+                    <Text style={[styles.goalText, { color: isExceeded ? '#EF4444' : colors.text + '80' }]}>
+                      Limit: ₹{budgetLimit.toFixed(2)}
                     </Text>
                   )}
                 </View>

@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   KeyboardAvoidingView,
@@ -17,11 +17,12 @@ import {
 } from "react-native";
 
 import { darkColors, lightColors } from "@/constants/colors";
+import { useBudget } from "@/contexts/BudgetContext";
 import { useTransactions } from "@/contexts/TransactionContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 
 /* ================= DROPDOWNS ================= */
-const categories = [
+const defaultCategories = [
   "food",
   "groceries",
   "shopping",
@@ -65,10 +66,26 @@ export default function AddTransaction() {
   const colors = scheme === "dark" ? darkColors : lightColors;
 
   const { addTransaction } = useTransactions();
+  const { categories: budgetCategories } = useBudget();
+
+  // Merge default categories with budget categories
+  const categories = useMemo(() => {
+    const budgetCategoryNames = budgetCategories.map(cat => cat.name.toLowerCase());
+    const merged = [...defaultCategories];
+    
+    // Add budget categories that aren't already in default list
+    budgetCategoryNames.forEach(budgetCat => {
+      if (!defaultCategories.includes(budgetCat)) {
+        merged.push(budgetCat);
+      }
+    });
+    
+    return merged;
+  }, [budgetCategories]);
 
   const [amount, setAmount] = useState("");
   const [type, setType] = useState<"expense" | "income" | "transfer">("expense");
-  const [category, setCategory] = useState("food");
+  const [category, setCategory] = useState(categories[0] || "food");
   const [account, setAccount] = useState("cash");
   const [note, setNote] = useState("");
   const [date, setDate] = useState(new Date());
@@ -78,6 +95,13 @@ export default function AddTransaction() {
   const [showDate, setShowDate] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  
+  // Update category if current one is not in the list
+  useEffect(() => {
+    if (categories.length > 0 && !categories.includes(category)) {
+      setCategory(categories[0]);
+    }
+  }, [categories, category]);
 
   /* ================= SAVE ================= */
   const saveTransaction = async () => {

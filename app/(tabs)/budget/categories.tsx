@@ -1,8 +1,9 @@
 import { darkColors, lightColors } from '@/constants/colors';
 import { useBudget } from '@/contexts/BudgetContext';
+import { useTransactions } from '@/contexts/TransactionContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
     Alert,
     Modal,
@@ -17,7 +18,13 @@ import {
 export default function BudgetCategories() {
   const scheme = useColorScheme();
   const colors = scheme === 'dark' ? darkColors : lightColors;
-  const { categories, addCategory, updateCategory, deleteCategory } = useBudget();
+  const { categories, addCategory, updateCategory, deleteCategory, syncCategorySpent } = useBudget();
+  const { transactions } = useTransactions();
+  
+  // Sync category spent amounts when transactions change
+  useEffect(() => {
+    syncCategorySpent(transactions);
+  }, [transactions, syncCategorySpent]);
   
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [editingCategory, setEditingCategory] = useState<string | null>(null);

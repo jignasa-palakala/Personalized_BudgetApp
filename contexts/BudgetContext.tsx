@@ -3,6 +3,17 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 
+// Import Transaction type
+type Transaction = {
+  id: string;
+  type: 'expense' | 'income' | 'transfer';
+  amount: number;
+  category: string;
+  account: string;
+  date: number;
+  note?: string;
+};
+
 // Import notification trigger types
 
 // Helper function to create a time-based trigger
@@ -56,6 +67,7 @@ type BudgetContextType = {
   addCategory: (category: Omit<BudgetCategory, 'id' | 'spent'>) => void;
   updateCategory: (id: string, updates: Partial<BudgetCategory>) => void;
   deleteCategory: (id: string) => void;
+  syncCategorySpent: (transactions: Transaction[]) => void; // Sync spent amounts from transactions
   
   // Recurring Transactions
   recurringTransactions: RecurringTransaction[];
@@ -159,6 +171,38 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setCategories(updatedCategories);
     await saveData(STORAGE_KEYS.CATEGORIES, updatedCategories);
   };
+
+  // Sync category spent amounts from transactions
+  const syncCategorySpent = useCallback(async (transactions: Transaction[]) => {
+    // Calculate spent amount for each category based on transactions
+    const now = new Date();
+    const currentMonth = now.getMonth();
+    const currentYear = now.getFullYear();
+
+    setCategories(prevCategories => {
+      const updatedCategories = prevCategories.map(cat => {
+        // Calculate spent for current month for this category
+        const spent = transactions
+          .filter(tx => {
+            const txDate = new Date(tx.date);
+            return (
+              tx.type === 'expense' &&
+              txDate.getMonth() === currentMonth &&
+              txDate.getFullYear() === currentYear &&
+              tx.category?.toLowerCase() === cat.name.toLowerCase()
+            );
+          })
+          .reduce((sum, tx) => sum + (tx.amount || 0), 0);
+
+        return { ...cat, spent };
+      });
+
+      // Save to storage asynchronously
+      saveData(STORAGE_KEYS.CATEGORIES, updatedCategories);
+      
+      return updatedCategories;
+    });
+  }, [saveData]);
 
   // Recurring Transactions
   const addRecurringTransaction = async (transaction: Omit<RecurringTransaction, 'id'>) => {
@@ -347,6 +391,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     addCategory,
     updateCategory,
     deleteCategory,
+    syncCategorySpent,
     recurringTransactions,
     addRecurringTransaction,
     updateRecurringTransaction,
@@ -364,6 +409,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     addCategory,
     updateCategory,
     deleteCategory,
+    syncCategorySpent,
     addRecurringTransaction,
     updateRecurringTransaction,
     deleteRecurringTransaction,

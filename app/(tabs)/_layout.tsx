@@ -1,5 +1,4 @@
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { Tabs, useRouter } from "expo-router";
 import { useState } from "react";
 import {
@@ -131,20 +130,14 @@ export default function TabsLayout() {
       </Tabs>
 
       {/* FLOATING ADD BUTTON */}
+      // In your layout file (likely _layout.tsx or similar)
       <Pressable
         style={styles.fabContainer}
         onPress={() => router.push("/add-transaction")}
       >
-        <LinearGradient
-          colors={
-            scheme === "dark"
-              ? ["#0EA5E9", "#38BDF8"]
-              : ["#556B2F", "#A3B18A"]
-          }
-          style={styles.fab}
-        >
+        <View style={[styles.fab, { backgroundColor: '#9BABB8' }]}>
           <Ionicons name="add" size={38} color="#fff" />
-        </LinearGradient>
+        </View>
       </Pressable>
 
       {/* MENU */}
@@ -222,6 +215,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     elevation: 16,
+    shadowColor: "#000",
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
   },
   menuOverlay: {
     flex: 1,

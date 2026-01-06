@@ -1,24 +1,29 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
-    Alert,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import { useBudget } from '../contexts/BudgetContext';
 import { useTransactions } from '../contexts/TransactionContext';
 import { computeMonthlyStats } from '../utils/dashboardUtils';
 
-/* ================= CATEGORY CONFIG ================= */
+/* ================= DEFAULT CATEGORY CONFIG (fallback for income and legacy categories) ================= */
 
-const CATEGORY_CONFIG: Record<
+const DEFAULT_CATEGORY_CONFIG: Record<
   string,
   { budget: number; icon: keyof typeof Ionicons.glyphMap; color: string; isIncome?: boolean }
 > = {
-  // Expense Categories
+  // Income Categories (these don't come from budget context)
+  salary: { budget: 0, icon: 'wallet', color: '#10B981', isIncome: true },
+  other: { budget: 0, icon: 'cash', color: '#10B981', isIncome: true },
+  
+  // Legacy fallback categories (if user hasn't created budget categories yet)
   food: { budget: 2000, icon: 'restaurant', color: '#F6C453', isIncome: false },
   groceries: { budget: 800, icon: 'basket', color: '#FDE68A', isIncome: false },
   shopping: { budget: 1500, icon: 'cart', color: '#EF4444', isIncome: false },
@@ -29,12 +34,6 @@ const CATEGORY_CONFIG: Record<
   education: { budget: 1000, icon: 'school', color: '#8B5CF6', isIncome: false },
   entertainment: { budget: 700, icon: 'game-controller', color: '#F97316', isIncome: false },
   utilities: { budget: 900, icon: 'flash', color: '#14B8A6', isIncome: false },
-  
-  // Income Categories
-  salary: { budget: 0, icon: 'wallet', color: '#10B981', isIncome: true },
-  other: { budget: 0, icon: 'cash', color: '#10B981', isIncome: true },
-  
-  // Special category for expense others
   others: { budget: 500, icon: 'cube', color: '#9CA3AF', isIncome: false },
 };
 
@@ -43,6 +42,7 @@ const CATEGORY_CONFIG: Record<
 export default function Dashboard() {
   const router = useRouter();
   const { transactions, addTransaction, refreshTransactions, deleteTransaction } = useTransactions();
+  const { categories } = useBudget();
 
   const today = new Date();
   const [month, setMonth] = useState(today.getMonth());
@@ -72,10 +72,22 @@ export default function Dashboard() {
   // Compute monthly statistics (income, expense, and per-category totals)
   const { income, expense, categoryTotals } = computeMonthlyStats(transactions, month, year);
   
-  // Debug log the computed values
-  console.log('Income:', income);
-  console.log('Expense:', expense);
-  console.log('Category Totals:', categoryTotals);
+  // Create merged category config: budget categories + default income categories
+  const mergedCategoryConfig = useMemo(() => {
+    const config: typeof DEFAULT_CATEGORY_CONFIG = { ...DEFAULT_CATEGORY_CONFIG };
+    
+    // Add budget categories to config
+    categories.forEach(cat => {
+      config[cat.name.toLowerCase()] = {
+        budget: cat.limit,
+        icon: (cat.icon || 'pricetag') as keyof typeof Ionicons.glyphMap,
+        color: cat.color || '#4CAF50',
+        isIncome: false,
+      };
+    });
+    
+    return config;
+  }, [categories]);
 
   const balance = income - expense;
   const leftPercent = income > 0 ? balance / income : 0;
@@ -270,12 +282,15 @@ export default function Dashboard() {
 
         {/* EXPENSE CATEGORIES */}
         <Text style={styles.sectionHeader}>Expenses</Text>
-        {Object.entries(CATEGORY_CONFIG)
-          .filter(([cat]) => !['salary'].includes(cat)) // Filter out income categories
+        {Object.entries(mergedCategoryConfig)
+          .filter(([cat, meta]) => !meta.isIncome && !['salary', 'other'].includes(cat)) // Filter out income categories
           .map(([cat, meta]) => {
             const spent = categoryTotals[cat] || 0;
             const pct = meta.budget > 0 ? spent / meta.budget : 0;
-            if (spent <= 0) return null; // Skip categories with no spending
+            if (spent <= 0 && !categories.some(c => c.name.toLowerCase() === cat)) {
+              // Skip default categories with no spending, but show all budget categories
+              return null;
+            }
 
             return (
               <View key={cat} style={styles.expenseRow}>
@@ -369,7 +384,7 @@ export default function Dashboard() {
 const styles = StyleSheet.create({
   root: { 
     flex: 1, 
-    backgroundColor: '#6F6AB3',
+    backgroundColor: '#9BABB8',
     position: 'relative',
   },
   scrollView: {

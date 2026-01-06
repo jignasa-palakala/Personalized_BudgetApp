@@ -1,6 +1,4 @@
-// constants/colors.ts
-
-export interface AppColors {
+interface AppColors {
   // Base
   background: string;
   card: string;
@@ -10,6 +8,7 @@ export interface AppColors {
   // Brand
   primary: string;
   secondary: string;
+  accent: string;
 
   // UI
   border: string;
@@ -28,57 +27,57 @@ export interface AppColors {
   inputBackground: string;
   inputText: string;
   inputPlaceholder: string;
-};
+}
 
-/* ================= LIGHT THEME — SAGE GREEN ================= */
+/* ================= LIGHT THEME — WARM PEACH ================= */
 
 export const lightColors: AppColors = {
   // Base
-  background: "#E4E8DA",
-  card: "#F7F8F2",
-  text: "#1F2B1E",
-  textSecondary: "#6B705C",
-
+  background: "#FFF2EB",        // Very light peachy tint
+  card: "#FFFFFF",              // White cards
+  text: "#3E2723",              // Dark brown for contrast
+  textSecondary: "#8D6E63",     // Muted brown
   // Brand
-  primary: "#556B2F",
-  secondary: "#A3B18A",
-
+  primary: "#9BABB8",           // Updated to #9BABB8 for headers/tabs
+  secondary: "#FFD6BA",         // Light peach
+  accent: "#9BABB8",            // Matching primary for consistency
   // UI
-  border: "#C7CEBA",
-  icon: "#4A5A32",
-  divider: "#D6DBC9",
+  border: "#9BABB8",           // Updated border to match
+  icon: "#9BABB8",             // Updated icon color
+  divider: "#E0E0E0", 
 
   // Status
-  error: "#DC3545",
-  errorBackground: "#FEE2E2",
-  success: "#6B9E3F",
-  successBackground: "#E6F3D8",
-  warning: "#D4A017",
-  notification: "#E76F51",
+  error: "#E57373",            // Soft red
+  errorBackground: "#FFEBEE",  // Light red background
+  success: "#81C784",          // Soft green
+  successBackground: "#E8F5E9", // Light green background
+  warning: "#FFB74D",          // Amber
+  notification: "#FF8A65",     // Matching primary
 
   // Inputs
-  inputBackground: "#ECEFE5",
-  inputText: "#1F2B1E",
-  inputPlaceholder: "#8D927E",
+  inputBackground: "#FFFFFF",   // White input background
+  inputText: "#3E2723",        // Dark text
+  inputPlaceholder: "#BCAAA4",  // Light brown placeholder
 };
 
 /* ================= DARK THEME — DEEP OCEAN ================= */
 
 export const darkColors: AppColors = {
   // Base
-  background: "#082F49",        // Much darker ocean
-  card: "#0C4A6E",              // Darker ocean blue
-  text: "#F0F9FF",              // Lighter text for contrast
-  textSecondary: "#BAE6FD",     // Brighter secondary
+  background: "#082F49",
+  card: "#0C4A6E",
+  text: "#F0F9FF",
+  textSecondary: "#BAE6FD",
 
   // Brand
-  primary: "#0EA5E9",           // Brighter blue
-  secondary: "#06B6D4",         // Brighter teal
+  primary: "#0EA5E9",
+  secondary: "#06B6D4",
+  accent: "#38BDF8",           // Added accent for consistency
 
   // UI
-  border: "#0369A1",            // Darker border
-  icon: "#38BDF8",              // Brighter icons
-  divider: "#0284C7",           // Darker divider
+  border: "#0369A1",
+  icon: "#38BDF8",
+  divider: "#0284C7",
 
   // Status
   error: "#F87171",
