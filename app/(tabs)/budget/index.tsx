@@ -100,33 +100,6 @@ export default function BudgetScreen() {
     };
   }, [transactions, categories, savingsGoals, recurringTransactions]);
 
-  const features = [
-    {
-      title: 'Budget Categories',
-      description: 'Create and manage your budget categories',
-      icon: 'pricetags',
-      screen: '/(tabs)/budget/categories',
-    },
-    {
-      title: 'Recurring',
-      description: 'Set up automatic transactions',
-      icon: 'repeat',
-      screen: '/(tabs)/budget/recurring',
-    },
-    {
-      title: 'Savings Goals',
-      description: 'Track your financial goals',
-      icon: 'ribbon',
-      screen: '/(tabs)/budget/savings',
-    },
-    {
-      title: 'Budget Alerts',
-      description: 'Get notified about your budget',
-      icon: 'notifications',
-      screen: '/(tabs)/budget/alerts',
-    },
-  ] as const;
-
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView 
@@ -141,9 +114,34 @@ export default function BudgetScreen() {
         </View>
 
         <View style={styles.grid}>
-          {features.map((feature, index) => (
-            <FeatureCard key={index} {...feature} colors={colors} />
-          ))}
+          <FeatureCard
+            title="Categories"
+            description="Manage your budget categories"
+            icon="pricetags"
+            screen="/budget/categories"
+            colors={colors}
+          />
+          <FeatureCard
+            title="Recurring"
+            description="Manage recurring transactions"
+            icon="repeat"
+            screen="/budget/recurring"
+            colors={colors}
+          />
+          <FeatureCard
+            title="Savings"
+            description="Track your savings goals"
+            icon="wallet"
+            screen="/budget/savings"
+            colors={colors}
+          />
+          <FeatureCard
+            title="Shared Budgets"
+            description="Create and manage shared budgets"
+            icon="people"
+            screen="/shared-budgets"
+            colors={colors}
+          />
         </View>
 
         {/* Quick Stats Section */}
