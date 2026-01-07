@@ -6,8 +6,13 @@ import { useTransactions } from "../contexts/TransactionContext";
 import { darkColors, lightColors } from "@/constants/colors";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 
-export default function CategoriesChart() {
-  const { transactions } = useTransactions();
+interface CategoriesChartProps {
+  transactions?: any[];
+}
+
+export default function CategoriesChart({ transactions: propTransactions }: CategoriesChartProps) {
+  const { transactions: contextTransactions } = useTransactions();
+  const transactions = propTransactions || contextTransactions;
 
   // THEME
   const scheme = useColorScheme();

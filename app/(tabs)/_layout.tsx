@@ -2,12 +2,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { Tabs, useRouter } from "expo-router";
 import { useState } from "react";
 import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    Modal,
+    Pressable,
+    SafeAreaView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View
 } from "react-native";
 
 import { darkColors, lightColors } from "@/constants/colors";
@@ -21,7 +22,7 @@ export default function TabsLayout() {
   const [menuVisible, setMenuVisible] = useState(false);
 
   return (
-    <>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <Tabs
         screenOptions={{
           headerShown: true,
@@ -196,14 +197,14 @@ export default function TabsLayout() {
           </View>
         </View>
       </Modal>
-    </>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   fabContainer: {
     position: "absolute",
-    bottom: 95,
+    bottom: 110,
     right: 24,
     zIndex: 20,
   },

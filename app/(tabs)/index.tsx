@@ -4,13 +4,14 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  Alert,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View
+    Alert,
+    Platform,
+    SafeAreaView,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View
 } from 'react-native';
 import GoalSettingModal from '../../components/GoalSettingModal';
 import { useBudget } from '../../contexts/BudgetContext';
@@ -20,9 +21,9 @@ import { darkColors, lightColors } from '@/constants/colors';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTransactions } from '../../contexts/TransactionContext';
 import {
-  copyToClipboard,
-  downloadPdf,
-  exportToJson
+    copyToClipboard,
+    downloadPdf,
+    exportToJson
 } from '../../utils/exportUtils';
 
 /* ================= DEFAULT CATEGORY CONFIG (fallback for legacy categories) ================= */
@@ -192,7 +193,7 @@ export default function Dashboard() {
   }, [categories]);
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
+    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={{ paddingBottom: 100 }}>
 
         {/* ======= GRADIENT HEADER ======= */}
@@ -441,7 +442,7 @@ export default function Dashboard() {
           }
         }}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 

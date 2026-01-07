@@ -4,16 +4,16 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Animated,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
+    Animated,
+    KeyboardAvoidingView,
+    Platform,
+    Pressable,
+    SafeAreaView,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
 } from "react-native";
 
 import { darkColors, lightColors } from "@/constants/colors";
@@ -52,7 +52,7 @@ function AnimatedButton({ children, onPress, style }: any) {
           Animated.spring(scale, { toValue: 1, useNativeDriver: true }).start()
         }
         onPress={onPress}
-        style={style}
+        style={({ pressed }: any) => typeof style === 'function' ? style({ pressed }) : style}
       >
         {children}
       </Pressable>
@@ -172,7 +172,7 @@ export default function AddTransaction() {
 
           <ScrollView style={{ maxHeight: 300 }}>
             {list.map((v: string) => (
-              <Pressable
+              <AnimatedButton
                 key={v}
                 style={({ pressed }) => [
                   styles.modalItem,
@@ -184,11 +184,14 @@ export default function AddTransaction() {
                 }}
               >
                 <Text style={{ color: colors.text }}>{v}</Text>
-              </Pressable>
+              </AnimatedButton>
             ))}
           </ScrollView>
 
-          <LinearGradient colors={["#ff6a88", "#ff9a44"]} style={styles.cancelBtn}>
+          <LinearGradient 
+            colors={scheme === "dark" ? ["#0EA5E9", "#38BDF8"] : ["#FF6B6B", "#4ECDC4"]} 
+            style={styles.cancelBtn}
+          >
             <AnimatedButton onPress={onClose}>
               <Text style={styles.cancelText}>Close</Text>
             </AnimatedButton>

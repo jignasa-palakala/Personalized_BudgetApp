@@ -6,16 +6,16 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 
 export default function CreateSharedBudgetScreen() {
@@ -28,7 +28,13 @@ export default function CreateSharedBudgetScreen() {
   const [loading, setLoading] = useState(false);
 
   const handleCreate = async () => {
+    console.log("=== CREATE SHARED BUDGET START ===");
+    console.log("Name:", name.trim());
+    console.log("Description:", description.trim());
+    console.log("Loading state:", loading);
+    
     if (!name.trim()) {
+      console.log("Validation failed: empty name");
       Alert.alert("Error", "Please enter a budget name");
       return;
     }
@@ -40,8 +46,11 @@ export default function CreateSharedBudgetScreen() {
       console.log("Budget creation response:", budgetId);
 
       if (!budgetId) {
+        console.log("Budget creation failed: no ID returned");
         throw new Error("Failed to create shared budget. Please check your connection and try again.");
       }
+
+      console.log("Budget created successfully with ID:", budgetId);
 
       // Success - show success message and navigation options
       Alert.alert(
@@ -49,13 +58,20 @@ export default function CreateSharedBudgetScreen() {
         "Shared budget created successfully!",
         [
           {
-            text: "OK",
+            text: "View Budget",
             onPress: () => {
-              // Navigate back to the shared budgets list or the new budget
+              console.log("Navigating to shared budget:", budgetId);
+              router.replace(`/shared-budget-detail?id=${budgetId}`);
+            },
+          },
+          {
+            text: "Back to List",
+            onPress: () => {
+              console.log("Navigating to shared budgets list");
               if (router.canGoBack()) {
                 router.back();
               } else {
-                 router.replace("/shared-budgets");
+                router.replace("/shared-budgets");
               }
             },
           },
@@ -68,6 +84,7 @@ export default function CreateSharedBudgetScreen() {
         error.message || "An unexpected error occurred. Please try again."
       );
     } finally {
+      console.log("Setting loading to false");
       setLoading(false);
     }
   };
@@ -80,7 +97,7 @@ export default function CreateSharedBudgetScreen() {
     >
       {/* Header */}
       <LinearGradient
-        colors={scheme === "dark" ? ["#0EA5E9", "#38BDF8"] : ["#556B2F", "#A3B18A"]}
+        colors={scheme === "dark" ? ["#0EA5E9", "#38BDF8"] : ["#FF6B6B", "#4ECDC4"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.gradientHeader}
@@ -104,9 +121,21 @@ export default function CreateSharedBudgetScreen() {
           <Ionicons name="information-circle-outline" size={24} color={colors.primary} />
           <Text style={[styles.infoText, { color: colors.text }]}>
             Create a shared budget to collaborate with friends and family. You can invite members
-            after creating the budget.
+            after creating budget.
           </Text>
         </View>
+
+        {/* Quick Navigation */}
+        <TouchableOpacity
+          style={[styles.navCard, { backgroundColor: colors.card }]}
+          onPress={() => router.replace("/shared-budgets")}
+        >
+          <Ionicons name="list" size={20} color={colors.primary} />
+          <Text style={[styles.navCardText, { color: colors.text }]}>
+            View All Shared Budgets
+          </Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
+        </TouchableOpacity>
 
         {/* Form */}
         <View style={styles.form}>
@@ -335,5 +364,20 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 16,
     fontWeight: "700",
+  },
+  navCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: "rgba(0,0,0,0.05)",
+  },
+  navCardText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "600",
+    marginLeft: 12,
   },
 });
