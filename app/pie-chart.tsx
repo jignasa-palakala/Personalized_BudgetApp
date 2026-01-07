@@ -8,7 +8,7 @@ export default function PieChartUI() {
   const totals: Record<string, number> = {};
 
   transactions.forEach(t => {
-    if (t.type === 'Expense') {
+    if (t.type.toLowerCase() === 'expense') {
       totals[t.category] = (totals[t.category] || 0) + t.amount;
     }
   });

@@ -130,7 +130,6 @@ export default function TabsLayout() {
       </Tabs>
 
       {/* FLOATING ADD BUTTON */}
-      // In your layout file (likely _layout.tsx or similar)
       <Pressable
         style={styles.fabContainer}
         onPress={() => router.push("/add-transaction")}

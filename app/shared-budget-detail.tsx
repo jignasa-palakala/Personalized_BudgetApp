@@ -1,8 +1,13 @@
 import { darkColors, lightColors } from "@/constants/colors";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+  useSharedBudget,
+  type MemberRole,
+} from "@/contexts/SharedBudgetContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useLocalSearchParams, router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -15,11 +20,6 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { useAuth } from "@/contexts/AuthContext";
-import {
-  useSharedBudget,
-  type MemberRole,
-} from "@/contexts/SharedBudgetContext";
 
 export default function SharedBudgetDetailScreen() {
   const scheme = useColorScheme();
@@ -237,7 +237,7 @@ export default function SharedBudgetDetailScreen() {
               <Ionicons name="calendar-outline" size={20} color={colors.primary} />
               <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Created</Text>
               <Text style={[styles.infoValue, { color: colors.text }]}>
-                {new Date(budget.createdAt).toLocaleDateString()}
+                {new Date(budget.createdAt.toString()).toLocaleDateString()}
               </Text>
             </View>
           </View>
@@ -490,6 +490,11 @@ const styles = StyleSheet.create({
   backButton: {
     padding: 8,
     borderRadius: 20,
+  },
+  backButtonText: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "600",
   },
   headerContent: {
     flex: 1,

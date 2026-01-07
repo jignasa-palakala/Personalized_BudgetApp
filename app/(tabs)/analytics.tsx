@@ -1,4 +1,6 @@
 import AnalyticsChart from "@/components/analytics-chart";
+import AnalyticsSummary from "@/components/analytics-summary";
+import CategoryPieChart from "@/components/category-pie-chart";
 import { darkColors, lightColors } from "@/constants/colors";
 import { useTransactions } from "@/contexts/TransactionContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
@@ -35,6 +37,12 @@ export default function AnalyticsScreen() {
           </TouchableOpacity>
         </View>
 
+
+        <AnalyticsSummary transactions={transactions} />
+        
+        <CategoryPieChart transactions={transactions} />
+
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Monthly Trends</Text>
         <AnalyticsChart />
       </ScrollView>
     </SafeAreaView>
@@ -66,5 +74,11 @@ const styles = StyleSheet.create({
     color: 'white',
     marginLeft: 6,
     fontWeight: '500',
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    marginTop: 24,
+    marginBottom: 12,
   },
 });

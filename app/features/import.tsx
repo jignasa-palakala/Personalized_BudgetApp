@@ -42,7 +42,7 @@ function ImportActions() {
 
     try {
       const results = await importRowsAsTransactions(importedRows, async (tx) => {
-        const result = await addTransaction(tx as any);
+        const result = await addTransaction({ ...tx, id: Date.now().toString() });
         setDebugInfo(prev => prev + '\n\nAdded transaction: ' + JSON.stringify(tx, null, 2));
         return result;
       });

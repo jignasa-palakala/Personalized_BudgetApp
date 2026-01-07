@@ -14,7 +14,9 @@ export default function RecurringTransactionProcessor() {
     // Process recurring transactions on mount
     const processRecurring = async () => {
       try {
-        const processedCount = await processRecurringTransactions(addTransaction);
+        const processedCount = await processRecurringTransactions(async (t) => {
+          return await addTransaction(t);
+        });
         if (processedCount > 0) {
           // Refresh transactions to show newly added ones
           await refreshTransactions();

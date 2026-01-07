@@ -74,7 +74,7 @@ type BudgetContextType = {
   addRecurringTransaction: (transaction: Omit<RecurringTransaction, 'id'>) => void;
   updateRecurringTransaction: (id: string, updates: Partial<RecurringTransaction>) => void;
   deleteRecurringTransaction: (id: string) => void;
-  processRecurringTransactions: (addTransaction: (t: Transaction) => Promise<void>) => Promise<number>; // Process due recurring transactions
+  processRecurringTransactions: (addTransaction: (t: Transaction) => Promise<string>) => Promise<number>; // Process due recurring transactions
   
   // Savings Goals
   savingsGoals: SavingsGoal[];
@@ -232,12 +232,10 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   // Process recurring transactions that are due and add them to transaction history
-  const processRecurringTransactions = useCallback(async (
-    addTransaction: (t: Transaction) => Promise<void>
-  ): Promise<number> => {
-    const now = new Date();
+  const processRecurringTransactions = useCallback(async (addTransaction: (t: Transaction) => Promise<string>) => {
     let processedCount = 0;
-
+    const now = Date.now();
+    
     const updatedRecurring = await Promise.all(
       recurringTransactions.map(async (rt) => {
         try {
@@ -389,19 +387,24 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (newAmount >= goal.targetAmount) {
         // Present an immediate notification when a goal is reached
         try {
-          await Notifications.presentNotificationAsync({
-            title: 'Goal Reached!',
-            body: `Congratulations! You've reached your savings goal for ${goal.name}`,
-          } as any);
+          const Notifications = await import('expo-notifications');
+          await Notifications.scheduleNotificationAsync({
+            content: {
+              title: 'Goal Reached!',
+              body: `Congratulations! You've reached your savings goal for ${goal.name}`,
+            },
+            trigger: null,
+          });
         } catch (err) {
           // Fallback to scheduling if present isn't available in the environment
           try {
+            const Notifications = await import('expo-notifications');
             await Notifications.scheduleNotificationAsync({
               content: {
                 title: 'Goal Reached!',
                 body: `Congratulations! You've reached your savings goal for ${goal.name}`,
               },
-              trigger: { seconds: 1 },
+              trigger: { seconds: 1, type: 'timeInterval' } as any,
             });
           } catch (e) {
             console.error('Failed to notify about savings goal:', e);
@@ -435,7 +438,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 body: `${tx.type === 'expense' ? 'Expense' : 'Income'} of ₹${tx.amount.toFixed(2)} for ${tx.description || tx.category} is due soon.`,
                 data: { transactionId: tx.id },
               },
-              trigger: { seconds: 60 },
+              trigger: { seconds: 60, type: 'timeInterval' } as any,
             });
             notificationsSent++;
           } catch (e) {
@@ -464,7 +467,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 body: `You've spent ${Math.round(percentage)}% of your ${category.name} budget!`,
                 data: { categoryId: category.id },
               },
-              trigger: { seconds: 60 },
+              trigger: { seconds: 60, type: 'timeInterval' } as any,
             });
             notificationsSent++;
           } catch (e) {

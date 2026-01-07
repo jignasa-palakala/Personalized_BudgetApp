@@ -2,12 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    Alert,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from 'react-native';
 import { darkColors, lightColors } from '../constants/colors';
 import { useBudget } from '../contexts/BudgetContext';
@@ -43,7 +43,7 @@ const DEFAULT_CATEGORY_CONFIG: Record<
 
 export default function Dashboard() {
   const router = useRouter();
-  const { transactions, addTransaction, refreshTransactions, deleteTransaction } = useTransactions();
+  const { transactions, addTransaction, refreshTransactions, deleteTransaction, deleteExpensesForMonth, undoLastDeletion } = useTransactions();
   const { categories, savingsGoals, recurringTransactions } = useBudget();
   const scheme = useColorScheme();
   const colors = scheme === 'dark' ? darkColors : lightColors;
@@ -465,7 +465,7 @@ export default function Dashboard() {
 
         <TouchableOpacity
           style={styles.navBtn}
-          onPress={() => router.push('/charts')}
+          onPress={() => router.push('/analytics')}
         >
           <Ionicons name="pie-chart-outline" size={22} />
           <Text>Charts</Text>

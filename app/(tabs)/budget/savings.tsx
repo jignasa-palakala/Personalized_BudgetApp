@@ -179,7 +179,7 @@ export default function SavingsPage() {
                           { text: 'Cancel', style: 'cancel' },
                           {
                             text: 'Add',
-                            onPress: (amount) => {
+                            onPress: (amount: string | undefined) => {
                               const numAmount = parseFloat(amount || '0');
                               if (!isNaN(numAmount) && numAmount > 0) {
                                 addToSavings(g.id, numAmount);

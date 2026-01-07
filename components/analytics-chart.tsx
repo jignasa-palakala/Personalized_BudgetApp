@@ -41,10 +41,12 @@ export default function AnalyticsChart() {
 
   // 🔥 FIX — initialize AFTER years are loaded
   useEffect(() => {
-    if (years.length && yearIndex === -1) {
-      setYearIndex(years.length - 1); // latest year
+    if (years.length > 0) {
+      if (yearIndex === -1 || yearIndex >= years.length) {
+        setYearIndex(years.length - 1); // latest year
+      }
     }
-  }, [years]);
+  }, [years, yearIndex]);
 
   if (yearIndex === -1) {
     return null; // still loading years

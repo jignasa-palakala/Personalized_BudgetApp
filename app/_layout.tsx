@@ -1,6 +1,6 @@
-import { Stack } from "expo-router";
+import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import React from "react";
+import React, { useEffect } from "react";
 import { View } from "react-native";
 
 import RecurringTransactionProcessor from "@/components/RecurringTransactionProcessor";
@@ -11,7 +11,24 @@ import { SharedBudgetProvider } from "@/contexts/SharedBudgetContext";
 import { TransactionProvider } from "@/contexts/TransactionContext";
 
 function RootLayoutNav() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (loading) return;
+
+    const inAuthGroup = segments[0] === '(tabs)' || segments[0] === 'profile' || segments[0] === 'shared-budgets';
+    const isAuthRoute = segments[0] === 'login' || segments[0] === 'signup';
+
+    if (!user && !isAuthRoute) {
+      // Redirect to the login page if not logged in and not on an auth route
+      router.replace('/login');
+    } else if (user && isAuthRoute) {
+      // Redirect to the tabs if logged in and on an auth route
+      router.replace('/(tabs)');
+    }
+  }, [user, loading, segments]);
 
   return (
     <View style={{ flex: 1 }}>

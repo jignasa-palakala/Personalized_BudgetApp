@@ -1,23 +1,28 @@
 import { darkColors, lightColors } from "@/constants/colors";
-import { auth } from "@/firebase";
+import { auth, db } from "@/firebase";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { Ionicons } from "@expo/vector-icons";
+import * as Google from 'expo-auth-session/providers/google';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link, router } from "expo-router";
-import { signInWithEmailAndPassword } from "firebase/auth";
-import { useState } from "react";
+import * as WebBrowser from 'expo-web-browser';
+import { GoogleAuthProvider, signInWithCredential, signInWithEmailAndPassword } from "firebase/auth";
+import { doc, setDoc } from "firebase/firestore";
+import { useEffect, useState } from "react";
 import {
-    ActivityIndicator,
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View
 } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+
+WebBrowser.maybeCompleteAuthSession();
 
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
@@ -28,6 +33,12 @@ export default function LoginScreen() {
   const buttonScale = useSharedValue(1);
   const buttonOpacity = useSharedValue(1);
   
+  const [request, response, promptAsync] = Google.useAuthRequest({
+    iosClientId: 'YOUR_IOS_CLIENT_ID',
+    androidClientId: 'YOUR_ANDROID_CLIENT_ID',
+    webClientId: 'YOUR_WEB_CLIENT_ID',
+  });
+
   const colorScheme = useColorScheme();
   
   const animatedButtonStyle = useAnimatedStyle(() => {
@@ -37,6 +48,31 @@ export default function LoginScreen() {
     };
   });
   
+  useEffect(() => {
+    if (response?.type === 'success') {
+      const { id_token } = response.params;
+      const credential = GoogleAuthProvider.credential(id_token);
+      setLoading(true);
+      signInWithCredential(auth, credential)
+        .then(async (userCredential) => {
+          // Update user profile if needed
+          await setDoc(doc(db, "users", userCredential.user.uid), {
+            name: userCredential.user.displayName || "User",
+            email: userCredential.user.email,
+            lastLogin: new Date().toISOString(),
+          }, { merge: true });
+
+          router.replace("/(tabs)");
+        })
+        .catch((error) => {
+          setError(error.message);
+        })
+        .finally(() => {
+          setLoading(false);
+        });
+    }
+  }, [response]);
+
   const handlePressIn = () => {
     buttonScale.value = withSpring(0.97);
   };
@@ -176,9 +212,26 @@ export default function LoginScreen() {
             </TouchableOpacity>
           </Animated.View>
 
+          <View style={styles.dividerContainer}>
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            <Text style={[styles.dividerText, { color: colors.textSecondary }]}>OR</Text>
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          </View>
+
+          <TouchableOpacity
+            style={[styles.googleButton, { borderColor: colors.border }]}
+            onPress={() => promptAsync()}
+            disabled={!request}
+          >
+            <Ionicons name="logo-google" size={24} color={colors.text} />
+            <Text style={[styles.googleButtonText, { color: colors.text }]}>
+              Sign in with Google
+            </Text>
+          </TouchableOpacity>
+
           <View style={styles.footer}>
             <Text style={[styles.footerText, { color: colors.text }]}>
-              Don't have an account?{' '}
+              Don&apos;t have an account?{' '}
             </Text>
             <Link href="/signup" asChild>
               <TouchableOpacity>
@@ -298,6 +351,10 @@ const styles = StyleSheet.create({
   },
   errorText: {
     marginLeft: 8,
-    fontSize: 14,
   },
+  dividerContainer: { flexDirection: 'row', alignItems: 'center', marginVertical: 20 },
+  divider: { flex: 1, height: 1 },
+  dividerText: { marginHorizontal: 10, fontSize: 14 },
+  googleButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 16, borderRadius: 12, borderWidth: 1, gap: 10 },
+  googleButtonText: { fontSize: 16, fontWeight: '600' },
 });

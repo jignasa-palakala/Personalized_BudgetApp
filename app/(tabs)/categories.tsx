@@ -9,6 +9,7 @@ import { useAuth } from "../../contexts/AuthContext";
 
 export default function CategoriesScreen() {
   const { user } = useAuth();
+  const { transactions } = useTransactions();
   const scheme = useColorScheme();
   const colors = scheme === "dark" ? darkColors : lightColors;
 
@@ -21,8 +22,6 @@ export default function CategoriesScreen() {
       </View>
     );
   }
-
-  const { transactions } = useTransactions();
 
   const handleDownloadPDF = async () => {
     await generateCategoriesPDF(transactions);

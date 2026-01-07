@@ -1,35 +1,40 @@
 // app/signup.tsx
 import { Ionicons } from "@expo/vector-icons";
+import * as Google from 'expo-auth-session/providers/google';
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
+import * as WebBrowser from 'expo-web-browser';
+import { GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
 import { doc, setDoc } from "firebase/firestore";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-    ActivityIndicator,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import Animated, {
-    useAnimatedStyle,
-    useSharedValue,
-    withSpring,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
 } from "react-native-reanimated";
 
 import { darkColors, lightColors } from "@/constants/colors";
 import {
-    auth,
-    createUserWithEmailAndPassword,
-    db,
+  auth,
+  createUserWithEmailAndPassword,
+  db,
 } from "@/firebase";
 import { useColorScheme } from "@/hooks/use-color-scheme";
+
+WebBrowser.maybeCompleteAuthSession();
 
 export default function SignupScreen() {
   const [name, setName] = useState("");
@@ -40,11 +45,42 @@ export default function SignupScreen() {
   const [error, setError] = useState("");
   const [secureTextEntry, setSecureTextEntry] = useState(true);
 
+  const [request, response, promptAsync] = Google.useAuthRequest({
+    iosClientId: 'YOUR_IOS_CLIENT_ID',
+    androidClientId: 'YOUR_ANDROID_CLIENT_ID',
+    webClientId: 'YOUR_WEB_CLIENT_ID',
+  });
+
   const buttonScale = useSharedValue(1);
 
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
   const colors = isDark ? darkColors : lightColors;
+
+  useEffect(() => {
+    if (response?.type === 'success') {
+      const { id_token } = response.params;
+      const credential = GoogleAuthProvider.credential(id_token);
+      setLoading(true);
+      signInWithCredential(auth, credential)
+        .then(async (userCredential) => {
+          // Save basic profile
+          await setDoc(doc(db, "users", userCredential.user.uid), {
+            name: userCredential.user.displayName || "User",
+            email: userCredential.user.email,
+            createdAt: new Date().toISOString(),
+          }, { merge: true });
+          
+          router.replace("/(tabs)");
+        })
+        .catch((error) => {
+          setError(error.message);
+        })
+        .finally(() => {
+          setLoading(false);
+        });
+    }
+  }, [response]);
 
   const animatedButtonStyle = useAnimatedStyle(() => ({
     transform: [{ scale: buttonScale.value }],
@@ -192,6 +228,23 @@ export default function SignupScreen() {
               </TouchableOpacity>
             </Animated.View>
 
+            <View style={styles.dividerContainer}>
+              <View style={[styles.divider, { backgroundColor: colors.border }]} />
+              <Text style={[styles.dividerText, { color: colors.textSecondary }]}>OR</Text>
+              <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            </View>
+
+            <TouchableOpacity
+              style={[styles.googleButton, { borderColor: colors.border }]}
+              onPress={() => promptAsync()}
+              disabled={!request}
+            >
+              <Ionicons name="logo-google" size={24} color={colors.text} />
+              <Text style={[styles.googleButtonText, { color: colors.text }]}>
+                Sign up with Google
+              </Text>
+            </TouchableOpacity>
+
             <View style={styles.footer}>
               <Text style={[styles.footerText, { color: colors.text }]}>
                 Already have an account?{" "}
@@ -267,4 +320,9 @@ const styles = StyleSheet.create({
   footerLink: { fontSize: 14, fontWeight: "600" },
   errorContainer: { flexDirection: "row", alignItems: "center", padding: 12, borderRadius: 8, marginBottom: 20 },
   errorText: { marginLeft: 8 },
+  dividerContainer: { flexDirection: 'row', alignItems: 'center', marginVertical: 20 },
+  divider: { flex: 1, height: 1 },
+  dividerText: { marginHorizontal: 10, fontSize: 14 },
+  googleButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 16, borderRadius: 12, borderWidth: 1, gap: 10 },
+  googleButtonText: { fontSize: 16, fontWeight: '600' },
 });

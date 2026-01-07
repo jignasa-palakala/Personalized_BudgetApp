@@ -6,16 +6,16 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+    ActivityIndicator,
+    Alert,
+    KeyboardAvoidingView,
+    Platform,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
 } from "react-native";
 
 export default function CreateSharedBudgetScreen() {
@@ -40,7 +40,7 @@ export default function CreateSharedBudgetScreen() {
       console.log("Budget creation response:", budgetId);
 
       if (!budgetId) {
-        throw new Error("Failed to create shared budget. Please try again.");
+        throw new Error("Failed to create shared budget. Please check your connection and try again.");
       }
 
       // Success - show success message and navigation options
@@ -49,17 +49,15 @@ export default function CreateSharedBudgetScreen() {
         "Shared budget created successfully!",
         [
           {
-            text: "View Budget",
-            onPress: () => {
-              router.replace({
-                pathname: "/shared-budget-detail",
-                params: { budgetId },
-              });
-            },
-          },
-          {
             text: "OK",
-            onPress: () => router.back(),
+            onPress: () => {
+              // Navigate back to the shared budgets list or the new budget
+              if (router.canGoBack()) {
+                router.back();
+              } else {
+                 router.replace("/shared-budgets");
+              }
+            },
           },
         ]
       );
@@ -152,7 +150,7 @@ export default function CreateSharedBudgetScreen() {
           {/* Features Preview */}
           <View style={[styles.featuresCard, { backgroundColor: colors.card }]}>
             <Text style={[styles.featuresTitle, { color: colors.text }]}>
-              What you'll be able to do:
+              What you&apos;ll be able to do:
             </Text>
             <View style={styles.featureItem}>
               <Ionicons name="checkmark-circle" size={20} color="#10B981" />

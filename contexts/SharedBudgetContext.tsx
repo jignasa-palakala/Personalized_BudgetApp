@@ -124,6 +124,7 @@ export const SharedBudgetProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // Helper to convert Firestore timestamp to Date
   const convertTimestamp = (timestamp: any): Date => {
+    if (!timestamp) return new Date();
     if (timestamp?.toDate) {
       return timestamp.toDate();
     }

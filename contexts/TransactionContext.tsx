@@ -22,9 +22,11 @@ export type Transaction = {
 
 type TransactionContextType = {
   transactions: Transaction[];
-  addTransaction: (t: Transaction) => void;
+  addTransaction: (t: Transaction) => Promise<string>;
   updateTransaction: (t: Transaction) => Promise<void>;
   deleteTransaction: (id: string) => Promise<void>;
+  deleteExpensesForMonth: (month: number, year: number) => Promise<{ deletedCount: number; totalAmount: number; backupKey: string }>;
+  undoLastDeletion: () => Promise<void>;
   refreshTransactions: () => Promise<void>;
   loading: boolean;
 };
@@ -73,16 +75,17 @@ export const TransactionProvider = ({
 
   /* ========== ADD TRANSACTION ========== */
   const addTransaction = async (t: Transaction) => {
-    if (!t.amount || isNaN(t.amount)) return;
+    if (!t.amount || isNaN(t.amount)) return "";
 
     // If category is already set (manually selected), use it directly
     if (t.category && t.category !== 'others' && t.category !== '') {
+      const id = t.id || Date.now().toString();
       const newTransaction: Transaction = {
         ...t,
-        id: t.id || Date.now().toString(),
+        id,
       };
       setTransactions(prev => [newTransaction, ...prev]);
-      return;
+      return id;
     }
 
     try {
@@ -92,10 +95,11 @@ export const TransactionProvider = ({
       // First try ML categorization with amount context
       const mlResult = await mlCategorize(text, Math.abs(t.amount));
       
+      const id = t.id || Date.now().toString();
       // Create transaction with initial category
       const newTransaction: Transaction = {
         ...t,
-        id: t.id || Date.now().toString(),
+        id,
         category: mlResult?.category || 'other',
       };
 
@@ -123,15 +127,18 @@ export const TransactionProvider = ({
           }
         }, 0);
       }
+      return id;
     } catch (error) {
       console.error('Error in transaction categorization:', error);
       // Fallback to basic transaction creation if categorization fails
+      const id = t.id || Date.now().toString();
       const fallbackTransaction: Transaction = {
         ...t,
-        id: t.id || Date.now().toString(),
+        id,
         category: t.category || 'other',
       };
       setTransactions(prev => [fallbackTransaction, ...prev]);
+      return id;
     }
   };
 
@@ -212,6 +219,66 @@ export const TransactionProvider = ({
     }
   };
 
+  const deleteExpensesForMonth = async (month: number, year: number) => {
+    const transactionsToDelete = transactions.filter(t => {
+      const date = new Date(t.date);
+      return t.type === 'expense' && date.getMonth() === month && date.getFullYear() === year;
+    });
+
+    if (transactionsToDelete.length === 0) {
+      return { deletedCount: 0, totalAmount: 0, backupKey: '' };
+    }
+
+    const backupKey = `@backup_expenses_${Date.now()}`;
+    await AsyncStorage.setItem(backupKey, JSON.stringify(transactionsToDelete));
+    await AsyncStorage.setItem('@last_backup_key', backupKey);
+
+    const idsToDelete = new Set(transactionsToDelete.map(t => t.id));
+    const newTransactions = transactions.filter(t => !idsToDelete.has(t.id));
+    
+    setTransactions(newTransactions);
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(newTransactions));
+
+    const totalAmount = transactionsToDelete.reduce((sum, t) => sum + t.amount, 0);
+
+    return {
+      deletedCount: transactionsToDelete.length,
+      totalAmount,
+      backupKey
+    };
+  };
+
+  const undoLastDeletion = async () => {
+    try {
+      const backupKey = await AsyncStorage.getItem('@last_backup_key');
+      if (!backupKey) throw new Error('No backup found');
+
+      const backupData = await AsyncStorage.getItem(backupKey);
+      if (!backupData) throw new Error('Backup data empty');
+
+      const restoredTransactions: Transaction[] = JSON.parse(backupData);
+      
+      // Merge restored transactions back
+      setTransactions(prev => {
+        const existingIds = new Set(prev.map(t => t.id));
+        const toAdd = restoredTransactions.filter(t => !existingIds.has(t.id));
+        const combined = [...toAdd, ...prev].sort((a, b) => b.date - a.date);
+        
+        // Update storage
+        AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(combined));
+        
+        return combined;
+      });
+
+      // Clear backup
+      await AsyncStorage.removeItem(backupKey);
+      await AsyncStorage.removeItem('@last_backup_key');
+    } catch (err) {
+      console.error('Undo failed', err);
+      throw err;
+    }
+  };
+
   return (
     <TransactionContext.Provider
       value={{
@@ -219,6 +286,8 @@ export const TransactionProvider = ({
         addTransaction,
         updateTransaction,
         deleteTransaction,
+        deleteExpensesForMonth,
+        undoLastDeletion,
         refreshTransactions,
         loading,
       }}

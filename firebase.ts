@@ -2,20 +2,19 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getApp, getApps, initializeApp } from "firebase/app";
 import {
-  createUserWithEmailAndPassword,
-  getAuth,
-  getReactNativePersistence,
-  initializeAuth,
-  signInWithEmailAndPassword,
-  signOut,
-  type Auth,
-  type AuthError,
-  type UserCredential,
+    createUserWithEmailAndPassword,
+    getAuth,
+    initializeAuth,
+    signInWithEmailAndPassword,
+    signOut,
+    type Auth,
+    type AuthError,
+    type UserCredential,
 } from "firebase/auth";
 import {
-  getFirestore,
-  initializeFirestore,
-  type Firestore,
+    getFirestore,
+    initializeFirestore,
+    type Firestore,
 } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
@@ -36,6 +35,7 @@ const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 let auth: Auth;
 
 try {
+  const { getReactNativePersistence } = require('firebase/auth/react-native');
   auth = initializeAuth(app, {
     persistence: getReactNativePersistence(AsyncStorage),
   });
@@ -59,12 +59,9 @@ const storage = getStorage(app);
 
 /* ================= EXPORTS ================= */
 export {
-  auth,
-  db,
-  storage,
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  signOut,
+    auth, createUserWithEmailAndPassword, db, signInWithEmailAndPassword,
+    signOut, storage
 };
 
-export type { Auth, AuthError, UserCredential };
+    export type { Auth, AuthError, UserCredential };
+

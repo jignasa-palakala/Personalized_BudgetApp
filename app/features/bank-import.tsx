@@ -83,7 +83,9 @@ export default function BankImportPage() {
     }
 
     try {
-      const results = await importRowsAsTransactions(previewRows, addTransaction);
+      const results = await importRowsAsTransactions(previewRows, async (t) => {
+        return await addTransaction({ ...t, id: Date.now().toString() });
+      });
       Alert.alert('Import complete', `Success: ${results.success} Failed: ${results.failed}`);
       setCsvText('');
       setPreviewRows([]);
