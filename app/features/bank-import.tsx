@@ -1,4 +1,5 @@
 import { darkColors, lightColors } from '@/constants/colors';
+import { useAuth } from '@/contexts/AuthContext';
 import { useTransactions } from '@/contexts/TransactionContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { mapBankCsvRows } from '@/services/bankCsv';
@@ -64,6 +65,7 @@ export default function BankImportPage() {
   const colorScheme = useColorScheme() as ColorScheme;
   const colors = colorScheme === 'dark' ? darkColors : lightColors;
   const styles = createStyles(colors);
+  const { currency } = useAuth();
   const router = useRouter();
 
   function parse() {
@@ -107,38 +109,38 @@ export default function BankImportPage() {
           value={csvText}
           onChangeText={setCsvText}
         />
-      
-      <View style={styles.button}>
-        <Button 
-          title="Parse CSV" 
-          onPress={parse}
-          color="white"
-        />
-      </View>
 
-      {previewRows.length > 0 && (
-        <View style={styles.previewContainer}>
-          <Text style={styles.previewTitle}>Preview ({previewRows.length} transactions)</Text>
-          {previewRows.map((row, index) => (
-            <View key={index} style={styles.previewItem}>
-              <Text style={styles.previewText}>
-                {row.date} - {row.description}: ${row.amount}
-              </Text>
-            </View>
-          ))}
-          <View style={[styles.button, { marginTop: 16 }]}>
-            <Button 
-              title={`Import ${previewRows.length} Transactions`} 
-              onPress={handleImport}
-              color="white"
-            />
-          </View>
+        <View style={styles.button}>
+          <Button
+            title="Parse CSV"
+            onPress={parse}
+            color="white"
+          />
         </View>
-      )}
-      
-      {/* Bottom spacing to prevent overlap with navigation */}
-      <View style={{ height: 80 }} />
-    </ScrollView>
+
+        {previewRows.length > 0 && (
+          <View style={styles.previewContainer}>
+            <Text style={styles.previewTitle}>Preview ({previewRows.length} transactions)</Text>
+            {previewRows.map((row, index) => (
+              <View key={index} style={styles.previewItem}>
+                <Text style={styles.previewText}>
+                  {row.date} - {row.description}: {currency}{row.amount}
+                </Text>
+              </View>
+            ))}
+            <View style={[styles.button, { marginTop: 16 }]}>
+              <Button
+                title={`Import ${previewRows.length} Transactions`}
+                onPress={handleImport}
+                color="white"
+              />
+            </View>
+          </View>
+        )}
+
+        {/* Bottom spacing to prevent overlap with navigation */}
+        <View style={{ height: 80 }} />
+      </ScrollView>
     </View>
   );
 }

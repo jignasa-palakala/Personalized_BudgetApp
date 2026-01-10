@@ -28,55 +28,22 @@ export default function CreateSharedBudgetScreen() {
   const [loading, setLoading] = useState(false);
 
   const handleCreate = async () => {
-    console.log("=== CREATE SHARED BUDGET START ===");
-    console.log("Name:", name.trim());
-    console.log("Description:", description.trim());
-    console.log("Loading state:", loading);
-    
     if (!name.trim()) {
-      console.log("Validation failed: empty name");
       Alert.alert("Error", "Please enter a budget name");
       return;
     }
 
     try {
       setLoading(true);
-      console.log("Attempting to create shared budget...");
       const budgetId = await createSharedBudget(name.trim(), description.trim() || undefined);
-      console.log("Budget creation response:", budgetId);
 
       if (!budgetId) {
-        console.log("Budget creation failed: no ID returned");
-        throw new Error("Failed to create shared budget. Please check your connection and try again.");
+        throw new Error("Failed to create shared budget");
       }
 
-      console.log("Budget created successfully with ID:", budgetId);
-
-      // Success - show success message and navigation options
-      Alert.alert(
-        "Success",
-        "Shared budget created successfully!",
-        [
-          {
-            text: "View Budget",
-            onPress: () => {
-              console.log("Navigating to shared budget:", budgetId);
-              router.replace(`/shared-budget-detail?id=${budgetId}`);
-            },
-          },
-          {
-            text: "Back to List",
-            onPress: () => {
-              console.log("Navigating to shared budgets list");
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace("/shared-budgets");
-              }
-            },
-          },
-        ]
-      );
+      // Success - navigate directly to the new budget
+      // On Web, Alert.alert callbacks are unreliable for navigation
+      router.replace(`/shared-budget-detail?id=${budgetId}`);
     } catch (error: any) {
       console.error("Error in handleCreate:", error);
       Alert.alert(
@@ -84,7 +51,6 @@ export default function CreateSharedBudgetScreen() {
         error.message || "An unexpected error occurred. Please try again."
       );
     } finally {
-      console.log("Setting loading to false");
       setLoading(false);
     }
   };
@@ -214,20 +180,13 @@ export default function CreateSharedBudgetScreen() {
         <TouchableOpacity
           style={[
             styles.createButton,
-            { 
-              backgroundColor: !name.trim() || loading 
-                ? `${colors.primary}80` 
-                : colors.primary 
+            {
+              backgroundColor: !name.trim() || loading
+                ? `${colors.primary}80`
+                : colors.primary
             },
           ]}
-          onPress={() => {
-            console.log('Create button pressed');
-            console.log('Name:', name);
-            console.log('Loading state:', loading);
-            if (!loading && name.trim()) {
-              handleCreate();
-            }
-          }}
+          onPress={handleCreate}
           activeOpacity={0.8}
           disabled={!name.trim() || loading}
         >

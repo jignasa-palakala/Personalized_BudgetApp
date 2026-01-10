@@ -12,7 +12,7 @@ import { useAuth } from "../../contexts/AuthContext";
 type FilterType = 'daily' | 'monthly' | 'yearly';
 
 export default function CategoriesScreen() {
-  const { user } = useAuth();
+  const { user, currency } = useAuth();
   const { transactions } = useTransactions();
   const scheme = useColorScheme();
   const colors = scheme === "dark" ? darkColors : lightColors;
@@ -61,11 +61,11 @@ export default function CategoriesScreen() {
 
   const getFilterLabel = () => {
     switch (filter) {
-      case 'daily': 
+      case 'daily':
         return selectedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-      case 'monthly': 
+      case 'monthly':
         return new Date(selectedYear, selectedMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-      case 'yearly': 
+      case 'yearly':
         return selectedYear.toString();
       default: return 'This Month';
     }
@@ -116,7 +116,7 @@ export default function CategoriesScreen() {
   };
 
   const handleDownloadPDF = async () => {
-    await generateCategoriesPDF(filteredTransactions);
+    await generateCategoriesPDF(filteredTransactions, currency);
   };
 
   if (!user) {
@@ -160,7 +160,7 @@ export default function CategoriesScreen() {
               key={filterType}
               style={[
                 styles.filterButton,
-                { 
+                {
                   backgroundColor: filter === filterType ? colors.primary : colors.card,
                   borderColor: filter === filterType ? colors.primary : colors.border
                 }
@@ -171,8 +171,8 @@ export default function CategoriesScreen() {
                 styles.filterText,
                 { color: filter === filterType ? '#fff' : colors.text }
               ]}>
-                {filterType === 'daily' ? 'Daily' : 
-                 filterType === 'monthly' ? 'Monthly' : 'Yearly'}
+                {filterType === 'daily' ? 'Daily' :
+                  filterType === 'monthly' ? 'Monthly' : 'Yearly'}
               </Text>
             </TouchableOpacity>
           ))}
@@ -186,7 +186,7 @@ export default function CategoriesScreen() {
           >
             <Ionicons name="chevron-back" size={20} color={colors.text} />
           </TouchableOpacity>
-          
+
           <TouchableOpacity
             style={[styles.dateDisplay, { backgroundColor: colors.card }]}
             onPress={() => setShowDatePicker(true)}
@@ -196,7 +196,7 @@ export default function CategoriesScreen() {
             </Text>
             <Ionicons name="calendar-outline" size={16} color={colors.textSecondary} />
           </TouchableOpacity>
-          
+
           <TouchableOpacity
             style={[styles.navButton, { backgroundColor: colors.card }]}
             onPress={getNextPeriod}

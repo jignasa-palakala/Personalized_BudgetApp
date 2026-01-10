@@ -5,9 +5,12 @@ import joblib
 # ✅ THIS LINE IS WHAT UVICORN NEEDS
 app = FastAPI()
 
-# Load model artifacts
+# Load the ML model
+global model, vectorizer
+print("Loading model from disk...")
 model = joblib.load("category_model.pkl")
 vectorizer = joblib.load("vectorizer.pkl")
+print("Model loaded successfully.")
 
 class PredictRequest(BaseModel):
     text: str

@@ -1,5 +1,6 @@
 // app/edit-transaction.tsx
 import { darkColors, lightColors } from '@/constants/colors';
+import { useAuth } from '@/contexts/AuthContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import { Picker } from '@react-native-picker/picker';
@@ -28,6 +29,7 @@ export default function EditTransaction() {
   const router = useRouter();
   const scheme = useColorScheme();
   const colors = scheme === 'dark' ? darkColors : lightColors;
+  const { currency } = useAuth();
 
   useEffect(() => {
     if (id) {
@@ -51,7 +53,7 @@ export default function EditTransaction() {
 
   const handleSave = async () => {
     if (!transaction) return;
-    
+
     try {
       // Create updated transaction object
       const updatedTransaction: Transaction = {
@@ -60,18 +62,18 @@ export default function EditTransaction() {
         // Ensure amount is a number
         amount: typeof formData.amount === 'string' ? parseFloat(formData.amount) || 0 : formData.amount
       };
-      
+
       console.log('Saving transaction:', updatedTransaction);
-      
+
       // Update the transaction
       await updateTransaction(updatedTransaction);
-      
+
       // Navigate back after successful update
       router.back();
     } catch (error) {
       console.error('Failed to update transaction:', error);
       Alert.alert(
-        'Error', 
+        'Error',
         'Failed to update transaction. Please try again.',
         [{ text: 'OK' }]
       );
@@ -80,7 +82,7 @@ export default function EditTransaction() {
 
   const handleDelete = () => {
     if (!id) return;
-    
+
     Alert.alert(
       'Delete Transaction',
       'Are you sure you want to delete this transaction?',
@@ -128,14 +130,14 @@ export default function EditTransaction() {
         <View style={{ width: 24 }} />
       </View>
 
-      <ScrollView 
+      <ScrollView
         style={styles.scrollView}
         contentContainerStyle={{ paddingBottom: 100 }}
       >
         <View style={styles.formGroup}>
           <Text style={[styles.label, { color: colors.text }]}>Amount</Text>
           <View style={[styles.inputContainer, { backgroundColor: colors.card }]}>
-            <Text style={[styles.currency, { color: colors.text }]}>$</Text>
+            <Text style={[styles.currency, { color: colors.text }]}>{currency}</Text>
             <TextInput
               value={formData.amount ? formData.amount.toString() : ''}
               onChangeText={(text) => {

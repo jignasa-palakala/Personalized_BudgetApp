@@ -1,15 +1,257 @@
 description,category
-Zomato dinner,food
-Swiggy order,food
-Uber ride,travel
-Ola cab,travel
-Netflix subscription,entertainment
-Movie tickets,entertainment
-Amazon shopping,shopping
-Flipkart order,shopping
-Electricity bill,utilities
-Wifi bill,utilities
-Doctor visit,health
-Medical store,health
-Monthly rent,rent
-Hostel rent,rent
+"Zomato dinner",food
+"Swiggy order",food
+"Uber ride",travel
+"Ola cab",travel
+"Netflix subscription",entertainment
+"Movie tickets",entertainment
+"Amazon shopping",shopping
+"Flipkart order",shopping
+"Electricity bill",utilities
+"Wifi bill",utilities
+"Doctor visit",health
+"Medical store",health
+"Monthly rent",rent
+"Hostel rent",rent
+"Groceries from walmart",food
+"Vegetables market",food
+"Milk and eggs",food
+"Restaurant bill",food
+"Coffee shop",food
+"Burger King",food
+"Pizza Hut",food
+"Lunch at office",food
+"Dinner date",food
+"Snacks",food
+"Tea break",food
+"Flight ticket",travel
+"Train booking",travel
+"Bus fare",travel
+"Petrol pump",travel
+"Diesel filling",travel
+"Car service",travel
+"Bike repair",travel
+"Toll plaza",travel
+"Parking fee",travel
+"Spotify subscription",entertainment
+"Prime video",entertainment
+"Cinema hall",entertainment
+"Concert tickets",entertainment
+"Video game",entertainment
+"Clothes from Myntra",shopping
+"Shoes from Nike",shopping
+"Zara sale",shopping
+"H&M store",shopping
+"Electronics store",shopping
+"Laptop bag",shopping
+"Mobile cover",shopping
+"Home decor",shopping
+"Furniture",shopping
+"Water bill",utilities
+"Gas cylinder",utilities
+"Mobile recharge",utilities
+"Internet plan",utilities
+"Broadband bill",utilities
+"DTH recharge",utilities
+"Maintenance bill",utilities
+"Pharmacy medicine",health
+"Hospital bill",health
+"Gym membership",health
+"Yoga class",health
+"Fitness center",health
+"Blood test",health
+"Tuition fee",education
+"School fees",education
+"College fee",education
+"Udemy course",education
+"Coursera subscription",education
+"Books stationery",education
+"House rent",rent
+"Pg rent",rent
+"Flat maintenance",rent
+"Gift for friend",others
+"Donation to charity",others
+"Money transfer",others
+"Miscellaneous expense",others
+"Unknown transaction",others
+"Salary credited",income
+"Monthly salary",income
+"Bonus received",income
+"Interest credited",income
+"Dividend income",income
+"Freelance payment",income
+"Cash deposit",income
+"Refund received",income
+"Stock profit",income
+"Rental income",income
+"Shopping at dmart",shopping
+"Dmart grocery",shopping
+"Dmart bill",shopping
+"Supermarket shopping",shopping
+"Dmart shopping",shopping
+"Reliance mart",shopping
+"Big bazaar",shopping
+"Smart bazaar",shopping
+"Metro cash and carry",shopping
+"Shopping mall",shopping
+"Departmental store",shopping
+"General store shopping",shopping
+"Grocery shopping at supermarket",shopping
+"Household items",shopping
+"Daily needs",shopping
+"Kiryana store",shopping
+"Provision store",shopping
+"Rashan",shopping
+"Toiletries",shopping
+"Cleaning supplies",shopping
+"Personal care",shopping
+"Cosmetics",shopping
+"Shampoo",shopping
+"Soap",shopping
+"Toothpaste",shopping
+"Detergent",shopping
+"Floor cleaner",shopping
+"Dishwash",shopping
+"Kitchenware",shopping
+"Utensils",shopping
+"Stationery shopping",shopping
+"School supplies",shopping
+"Office supplies",shopping
+"Gift shop",shopping
+"Hardware shop",shopping
+"Repair charges",shopping
+"Service center",shopping
+"Spare parts",shopping
+"Accessories",shopping
+"Mobile accessories",shopping
+"Computer accessories",shopping
+"Car accessories",shopping
+"Bike accessories",shopping
+"App subscription",shopping
+"In-app purchase",shopping
+"Game currency",shopping
+"McD burger",food
+"KFC chicken",food
+"Taco Bell",food
+"Subway sandwich",food
+"Dominos pizza",food
+"Starbucks coffee",food
+"Barbeque nation",food
+"Buffet lunch",food
+"Ice cream parlor",food
+"Juice bar",food
+"Bakery items",food
+"Cake shop",food
+"Metro card recharge",travel
+"Bus pass",travel
+"Train ticket reservation",travel
+"Flight booking indigo",travel
+"Cab booking uber",travel
+"Ola auto",travel
+"Rapido bike",travel
+"Taxi fare",travel
+"Fuel for car",travel
+"Petrol station",travel
+"Diesel for bike",travel
+"CNG filling",travel
+"Vehicle servicing",travel
+"Car wash",travel
+"Tyre puncture",travel
+"FasTag recharge",travel
+"Toll tax",travel
+"Parking ticket",travel
+"Amazon prime",entertainment
+"Disney hotstar",entertainment
+"Sony liv",entertainment
+"Youtube premium",entertainment
+"Movie pvr",entertainment
+"Inox cinema",entertainment
+"Imax tickets",entertainment
+"Gaming console",entertainment
+"Playstation cd",entertainment
+"Xbox game pass",entertainment
+"Steam games",entertainment
+"Rent payment",rent
+"Monthly house rent",rent
+"Flat rent",rent
+"Pg accommodation",rent
+"Hostel fee",rent
+"Maintenance charge",rent
+"Society maintenance",rent
+"Medicine bill",health
+"Pharmacy shop",health
+"Apollo pharmacy",health
+"Netmeds order",health
+"Pharmeasy",health
+"1mg order",health
+"Hospital admission",health
+"Lab test",health
+"Health insurance",health
+"Life insurance",health
+"Charity donation",others
+"Gift money",others
+"Pocket money",others
+"Loan to friend",others
+"Credit card bill",others
+"Bank interest",others
+"Atm withdrawal",others
+"Mobile bill",utilities
+"Gas bill",utilities
+"Internet bill",utilities
+"Broadband recharge",utilities
+"Landline bill",utilities
+"Postpaid bill",utilities
+"Prepaid recharge",utilities
+"School fee",education
+"College fee",education
+"Coaching fee",education
+"Exam fee",education
+"Course fee",education
+"Books and stationery",education
+"Notebooks",education
+"Textbooks",education
+"Uniform",education
+"Buying a new pen",shopping
+"Pen",shopping
+"Pencil",shopping
+"Notebook",shopping
+"Register",shopping
+"File",shopping
+"Folder",shopping
+"Paper",shopping
+"Cab to office",travel
+"Taxi to work",travel
+"Auto to station",travel
+"Bus to school",travel
+"Metro to college",travel
+"Popcorn at cinema",entertainment
+"Movie snacks",entertainment
+"Cinema food",entertainment
+"Paying house help",others
+"Maid salary",others
+"Cook salary",others
+"Driver salary",others
+"Received interest",income
+"Interest income",income
+"Bank interest credit",income
+"Salary credited",income
+"Salary received",income
+"Paycheck",income
+"Purchased new shoes",shopping
+"New clothes",shopping
+"Buying dress",shopping
+"Shopping for jeans",shopping
+"Paid electricity bill",utilities
+"Electricity charges",utilities
+"Power bill",utilities
+"Doctor consultation fee",health
+"Doctor appointment",health
+"Clinic fee",health
+"Bought vegetables",food
+"Vegetable shopping",food
+"Fruits and vegetables",food
+"Buying fruits",food
+"Unknown expense description",others
+"Unidentified transaction",others
+"Mystery charge",others
+"General expense",others

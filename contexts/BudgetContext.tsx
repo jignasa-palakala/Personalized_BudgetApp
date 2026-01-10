@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 // Import notifications dynamically where needed to avoid side-effects during module import
+import { DEFAULT_CATEGORY_CONFIG } from '@/constants/categories';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 
@@ -68,21 +69,21 @@ type BudgetContextType = {
   updateCategory: (id: string, updates: Partial<BudgetCategory>) => void;
   deleteCategory: (id: string) => void;
   syncCategorySpent: (transactions: Transaction[]) => void; // Sync spent amounts from transactions
-  
+
   // Recurring Transactions
   recurringTransactions: RecurringTransaction[];
   addRecurringTransaction: (transaction: Omit<RecurringTransaction, 'id'>) => void;
   updateRecurringTransaction: (id: string, updates: Partial<RecurringTransaction>) => void;
   deleteRecurringTransaction: (id: string) => void;
   processRecurringTransactions: (addTransaction: (t: Transaction) => Promise<string>) => Promise<number>; // Process due recurring transactions
-  
+
   // Savings Goals
   savingsGoals: SavingsGoal[];
   addSavingsGoal: (goal: Omit<SavingsGoal, 'id'>) => void;
   updateSavingsGoal: (id: string, updates: Partial<SavingsGoal>) => void;
   deleteSavingsGoal: (id: string) => void;
   addToSavings: (goalId: string, amount: number) => void;
-  
+
   // Budget Alerts
   checkBudgetAlerts: () => Promise<{ alerts: string[]; notificationsSent: number }>; // Return alerts info
 };
@@ -104,6 +105,8 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Load data from storage on mount
   // Set up notification listeners
   const setupNotificationListeners = async () => {
+    if (Platform.OS === 'web') return; // Skip on web to avoid UnavailabilityError
+
     try {
       const Notifications = await import('expo-notifications');
       const { status } = await Notifications.getPermissionsAsync();
@@ -160,7 +163,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const updateCategory = async (id: string, updates: Partial<BudgetCategory>) => {
-    const updatedCategories = categories.map(cat => 
+    const updatedCategories = categories.map(cat =>
       cat.id === id ? { ...cat, ...updates } : cat
     );
     setCategories(updatedCategories);
@@ -181,7 +184,31 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const currentYear = now.getFullYear();
 
     setCategories(prevCategories => {
-      const updatedCategories = prevCategories.map(cat => {
+      // 1. Create a map of existing categories by lowercase name
+      const existingMap = new Map(prevCategories.map(c => [c.name.toLowerCase(), c]));
+
+      // 2. Identify active default categories that aren't in state
+      const additionalCategories: BudgetCategory[] = [];
+
+      Object.entries(DEFAULT_CATEGORY_CONFIG).forEach(([name, config]) => {
+        if (!existingMap.has(name.toLowerCase())) {
+          // Add default category to state if missing
+          additionalCategories.push({
+            id: `default_${name}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            name: name.charAt(0).toUpperCase() + name.slice(1),
+            limit: config.budget,
+            spent: 0,
+            color: config.color,
+            icon: config.icon,
+          });
+        }
+      });
+
+      // 3. Combine existing + new default categories
+      const allCategoriesToProcess = [...prevCategories, ...additionalCategories];
+
+      // 4. Calculate spent for all
+      const updatedCategories = allCategoriesToProcess.map(cat => {
         // Calculate spent for current month for this category
         const spent = transactions
           .filter(tx => {
@@ -200,7 +227,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       // Save to storage asynchronously
       saveData(STORAGE_KEYS.CATEGORIES, updatedCategories);
-      
+
       return updatedCategories;
     });
   }, [saveData]);
@@ -218,7 +245,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const updateRecurringTransaction = async (id: string, updates: Partial<RecurringTransaction>) => {
-    const updatedTransactions = recurringTransactions.map(tx => 
+    const updatedTransactions = recurringTransactions.map(tx =>
       tx.id === id ? { ...tx, ...updates } : tx
     );
     setRecurringTransactions(updatedTransactions);
@@ -235,7 +262,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const processRecurringTransactions = useCallback(async (addTransaction: (t: Transaction) => Promise<string>) => {
     let processedCount = 0;
     const now = Date.now();
-    
+
     const updatedRecurring = await Promise.all(
       recurringTransactions.map(async (rt) => {
         try {
@@ -248,12 +275,12 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           } else {
             nextDate = new Date(rt.nextDate);
           }
-          
+
           // Set time to start of day for comparison
           nextDate.setHours(0, 0, 0, 0);
           const today = new Date(now);
           today.setHours(0, 0, 0, 0);
-          
+
           if (isNaN(nextDate.getTime())) return rt;
 
           // Check if the recurring transaction is due (nextDate is today or in the past)
@@ -265,7 +292,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             // Set to current time but keep the date
             const nowTime = new Date();
             transactionDate.setHours(nowTime.getHours(), nowTime.getMinutes(), nowTime.getSeconds());
-            
+
             const newTransaction: Transaction = {
               id: `${rt.id}-${transactionDate.getTime()}`,
               type: rt.type,
@@ -327,36 +354,37 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Schedule notification for recurring transaction
   const scheduleNotification = async (transaction: RecurringTransaction) => {
-  try {
-    const Notifications = await import('expo-notifications');
-    const trigger = createTimeTrigger(60 * 60 * 24); // 1 day from now
+    try {
+      const Notifications = await import('expo-notifications');
+      const trigger = createTimeTrigger(60 * 60 * 24); // 1 day from now
 
-    // For iOS, ensure permissions first
-    if (Platform.OS === 'ios') {
-      const { status } = await Notifications.getPermissionsAsync();
-      if (status !== 'granted') {
-        await Notifications.requestPermissionsAsync();
+      // For iOS, ensure permissions first
+      if (Platform.OS === 'ios') {
+        const { status } = await Notifications.getPermissionsAsync();
+        if (status !== 'granted') {
+          await Notifications.requestPermissionsAsync();
+        }
       }
-    }
 
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: 'Upcoming Transaction',
-        body: `${transaction.type === 'expense' ? 'Expense' : 'Income'} of ₹${transaction.amount.toFixed(2)} for ${transaction.description} is due soon.`,
-        data: { transactionId: transaction.id },
-      },
-      trigger,
-    });
-  } catch (error) {
-    console.error('Error scheduling notification:', error);
-  }
-};
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: 'Upcoming Transaction',
+          body: `${transaction.type === 'expense' ? 'Expense' : 'Income'} of ₹${transaction.amount.toFixed(2)} for ${transaction.description} is due soon.`,
+          data: { transactionId: transaction.id },
+        },
+        trigger,
+      });
+    } catch (error) {
+      console.error('Error scheduling notification:', error);
+    }
+  };
 
   // Savings Goals
   const addSavingsGoal = async (goal: Omit<SavingsGoal, 'id'>) => {
     const newGoal = {
       ...goal,
       id: Date.now().toString(),
+      spent: 0,
     };
     const updatedGoals = [...savingsGoals, newGoal];
     setSavingsGoals(updatedGoals);
@@ -364,7 +392,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const updateSavingsGoal = async (id: string, updates: Partial<SavingsGoal>) => {
-    const updatedGoals = savingsGoals.map(goal => 
+    const updatedGoals = savingsGoals.map(goal =>
       goal.id === id ? { ...goal, ...updates } : goal
     );
     setSavingsGoals(updatedGoals);
@@ -382,9 +410,15 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (goal) {
       const newAmount = (goal.currentAmount || 0) + amount;
       await updateSavingsGoal(goalId, { currentAmount: newAmount });
-      
+
       // Check if goal is reached
       if (newAmount >= goal.targetAmount) {
+        if (Platform.OS === 'web') {
+          // On web, maybe use a simple alert or toast if desired, or nothing for now to avoid errors
+          console.log('Goal reached:', goal.name);
+          return;
+        }
+
         // Present an immediate notification when a goal is reached
         try {
           const Notifications = await import('expo-notifications');
@@ -405,6 +439,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 body: `Congratulations! You've reached your savings goal for ${goal.name}`,
               },
               trigger: { seconds: 1, type: 'timeInterval' } as any,
+              // IOS specific
             });
           } catch (e) {
             console.error('Failed to notify about savings goal:', e);
@@ -419,30 +454,33 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const now = new Date();
     const alerts: string[] = [];
     let notificationsSent = 0;
-    
+
     // Check for upcoming recurring transactions
     for (const tx of recurringTransactions) {
       try {
         const nextDate = new Date(tx.nextDate);
         if (isNaN(nextDate.getTime())) continue;
-        
+
         const daysUntilDue = Math.ceil((nextDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-        
+
         if (daysUntilDue <= 1 && daysUntilDue >= 0) {
           alerts.push(`Upcoming ${tx.type}: ₹${tx.amount.toFixed(2)} for ${tx.description || tx.category} (${daysUntilDue === 0 ? 'today' : 'tomorrow'})`);
-          try {
-            const Notifications = await import('expo-notifications');
-            await Notifications.scheduleNotificationAsync({
-              content: {
-                title: 'Upcoming Transaction',
-                body: `${tx.type === 'expense' ? 'Expense' : 'Income'} of ₹${tx.amount.toFixed(2)} for ${tx.description || tx.category} is due soon.`,
-                data: { transactionId: tx.id },
-              },
-              trigger: { seconds: 60, type: 'timeInterval' } as any,
-            });
-            notificationsSent++;
-          } catch (e) {
-            console.warn('Unable to schedule transaction alert:', e);
+
+          if (Platform.OS !== 'web') {
+            try {
+              const Notifications = await import('expo-notifications');
+              await Notifications.scheduleNotificationAsync({
+                content: {
+                  title: 'Upcoming Transaction',
+                  body: `${tx.type === 'expense' ? 'Expense' : 'Income'} of ₹${tx.amount.toFixed(2)} for ${tx.description || tx.category} is due soon.`,
+                  data: { transactionId: tx.id },
+                },
+                trigger: { seconds: 60, type: 'timeInterval' } as any,
+              });
+              notificationsSent++;
+            } catch (e) {
+              console.warn('Unable to schedule transaction alert:', e);
+            }
           }
         }
       } catch (error) {
@@ -459,19 +497,22 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           if (percentage >= 100) {
             alerts.push(`⚠️ ${category.name} budget EXCEEDED!`);
           }
-          try {
-            const Notifications = await import('expo-notifications');
-            await Notifications.scheduleNotificationAsync({
-              content: {
-                title: 'Budget Limit Alert',
-                body: `You've spent ${Math.round(percentage)}% of your ${category.name} budget!`,
-                data: { categoryId: category.id },
-              },
-              trigger: { seconds: 60, type: 'timeInterval' } as any,
-            });
-            notificationsSent++;
-          } catch (e) {
-            console.warn('Unable to schedule budget alert:', e);
+
+          if (Platform.OS !== 'web') {
+            try {
+              const Notifications = await import('expo-notifications');
+              await Notifications.scheduleNotificationAsync({
+                content: {
+                  title: 'Budget Limit Alert',
+                  body: `You've spent ${Math.round(percentage)}% of your ${category.name} budget!`,
+                  data: { categoryId: category.id },
+                },
+                trigger: { seconds: 60, type: 'timeInterval' } as any,
+              });
+              notificationsSent++;
+            } catch (e) {
+              console.warn('Unable to schedule budget alert:', e);
+            }
           }
         }
       } catch (error) {
@@ -486,7 +527,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     // Initial check
     checkBudgetAlerts();
-    
+
     // Set up interval for daily checks
     const interval = setInterval(() => {
       checkBudgetAlerts();
@@ -495,7 +536,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     // Cleanup
     return () => clearInterval(interval);
   }, [checkBudgetAlerts]);
-  
+
   // Memoize context value to prevent unnecessary re-renders
   const contextValue = useMemo(() => ({
     categories,

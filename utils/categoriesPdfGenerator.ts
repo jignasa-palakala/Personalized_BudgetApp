@@ -9,17 +9,17 @@ interface CategorySummary {
   percentage: number;
 }
 
-export const generateCategoriesPDF = async (transactions: Transaction[]) => {
+export const generateCategoriesPDF = async (transactions: Transaction[], currency: string = '₹') => {
   try {
     // Filter only expense transactions
     const expenses = transactions.filter(t => t.type === 'expense');
-    
+
     // Calculate total expenses
     const totalExpenses = expenses.reduce((sum, t) => sum + t.amount, 0);
-    
+
     // Group by category and calculate totals
     const categoriesMap = new Map<string, CategorySummary>();
-    
+
     expenses.forEach(expense => {
       const current = categoriesMap.get(expense.category) || {
         name: expense.category,
@@ -27,12 +27,12 @@ export const generateCategoriesPDF = async (transactions: Transaction[]) => {
         count: 0,
         percentage: 0
       };
-      
+
       current.total += expense.amount;
       current.count += 1;
       categoriesMap.set(expense.category, current);
     });
-    
+
     // Convert to array and calculate percentages
     const categories = Array.from(categoriesMap.values())
       .map(cat => ({
@@ -128,7 +128,7 @@ export const generateCategoriesPDF = async (transactions: Transaction[]) => {
           </div>
           
           <div class="total">
-            Total Expenses: $${totalExpenses.toFixed(2)} • ${expenses.length} Transactions
+            Total Expenses: ${currency}${totalExpenses.toFixed(2)} • ${expenses.length} Transactions
           </div>
           
           <table>
@@ -145,7 +145,7 @@ export const generateCategoriesPDF = async (transactions: Transaction[]) => {
                 <tr>
                   <td class="category">${cat.name}</td>
                   <td class="count">${cat.count}</td>
-                  <td class="amount">$${cat.total.toFixed(2)}</td>
+                  <td class="amount">${currency}${cat.total.toFixed(2)}</td>
                   <td class="percentage">${cat.percentage.toFixed(1)}%</td>
                 </tr>
               `).join('')}

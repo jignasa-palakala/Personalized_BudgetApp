@@ -4,22 +4,24 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-    Animated,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  Animated,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
 import { darkColors, lightColors } from "@/constants/colors";
+import { useAuth } from "@/contexts/AuthContext";
 import { useBudget } from "@/contexts/BudgetContext";
 import { useTransactions } from "@/contexts/TransactionContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { mlCategorize } from "@/utils/mlCategorizer";
 
 /* ================= DROPDOWNS ================= */
 const defaultCategories = [
@@ -67,19 +69,20 @@ export default function AddTransaction() {
 
   const { addTransaction } = useTransactions();
   const { categories: budgetCategories } = useBudget();
+  const { currency } = useAuth();
 
   // Merge default categories with budget categories
   const categories = useMemo(() => {
     const budgetCategoryNames = budgetCategories.map(cat => cat.name.toLowerCase());
     const merged = [...defaultCategories];
-    
+
     // Add budget categories that aren't already in default list
     budgetCategoryNames.forEach(budgetCat => {
       if (!defaultCategories.includes(budgetCat)) {
         merged.push(budgetCat);
       }
     });
-    
+
     return merged;
   }, [budgetCategories]);
 
@@ -95,13 +98,42 @@ export default function AddTransaction() {
   const [showDate, setShowDate] = useState(false);
 
   const [loading, setLoading] = useState(false);
-  
+
   // Update category if current one is not in the list
   useEffect(() => {
     if (categories.length > 0 && !categories.includes(category)) {
       setCategory(categories[0]);
     }
   }, [categories, category]);
+
+  /* ================= ML CATEGORIZATION ================= */
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      if (!note || note.trim().length < 3) return;
+
+      console.log("Triggering ML categorization for:", note);
+      const result = await mlCategorize(note, Number(amount));
+
+      if (result && result.category) {
+        console.log("ML Result:", result);
+        // Find matching category (case-insensitive)
+        const matchedCategory = categories.find(
+          (c) => c.toLowerCase() === result.category.toLowerCase()
+        );
+
+        if (matchedCategory) {
+          setCategory(matchedCategory);
+        } else if (result.category === 'groceries') {
+          // Fallback specific for common ML output vs App category mismatch
+          // If ML returns 'groceries' but app has 'food' or 'shopping'
+          const groceryMap = categories.find(c => c.toLowerCase() === 'food' || c.toLowerCase() === 'groceries' || c.toLowerCase() === 'shopping');
+          if (groceryMap) setCategory(groceryMap);
+        }
+      }
+    }, 1000); // 1.5s debounce
+
+    return () => clearTimeout(timer);
+  }, [note, amount]);
 
   /* ================= SAVE ================= */
   const saveTransaction = async () => {
@@ -113,7 +145,7 @@ export default function AddTransaction() {
     try {
       setLoading(true);
       console.log("A. Starting saveTransaction with amount:", amount);
-      
+
       const transactionData = {
         id: '',
         amount: Number(amount),
@@ -125,7 +157,7 @@ export default function AddTransaction() {
       };
 
       console.log("B. Calling addTransaction with:", transactionData);
-      
+
       try {
         const docId = await addTransaction(transactionData);
         console.log("D. addTransaction completed with ID:", docId);
@@ -188,8 +220,8 @@ export default function AddTransaction() {
             ))}
           </ScrollView>
 
-          <LinearGradient 
-            colors={scheme === "dark" ? ["#0EA5E9", "#38BDF8"] : ["#FF6B6B", "#4ECDC4"]} 
+          <LinearGradient
+            colors={scheme === "dark" ? ["#0EA5E9", "#38BDF8"] : ["#FF6B6B", "#4ECDC4"]}
             style={styles.cancelBtn}
           >
             <AnimatedButton onPress={onClose}>
@@ -211,7 +243,7 @@ export default function AddTransaction() {
           behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={{ flex: 1 }}
         >
-          <ScrollView 
+          <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: 100 }}
           >
@@ -247,8 +279,8 @@ export default function AddTransaction() {
                             ? t === "expense"
                               ? "#FEE2E2"
                               : t === "income"
-                              ? "#DCFCE7"
-                              : "#E0E7FF"
+                                ? "#DCFCE7"
+                                : "#E0E7FF"
                             : "transparent",
                       },
                     ]}
@@ -270,7 +302,7 @@ export default function AddTransaction() {
                   onChangeText={setAmount}
                   style={{ flex: 1, fontSize: 18, color: colors.text }}
                 />
-                <Text style={{ fontSize: 18, color: colors.text }}>₹</Text>
+                <Text style={{ fontSize: 18, color: colors.text }}>{currency}</Text>
               </View>
 
               {/* CATEGORY */}

@@ -18,7 +18,7 @@ interface ExportData {
 
 export async function exportToJson(transactions: Transaction[], month: number, year: number): Promise<string> {
   const { filteredTransactions, totalAmount } = getFilteredTransactions(transactions, month, year);
-  
+
   const exportData: ExportData = {
     metadata: {
       exportedAt: new Date().toISOString(),
@@ -63,21 +63,21 @@ function getFilteredTransactions(transactions: Transaction[], month: number, yea
       return false;
     }
   });
-  
+
   // Sort by date (newest first)
   filtered.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  
+
   return {
     filteredTransactions: filtered,
     totalAmount: filtered.reduce((sum, t) => sum + (Number(t.amount) || 0), 0)
   };
 }
 
-export async function downloadPdf(transactions: Transaction[], month: number, year: number): Promise<boolean> {
+export async function downloadPdf(transactions: Transaction[], month: number, year: number, currency: string = '₹'): Promise<boolean> {
   try {
     const { filteredTransactions } = getFilteredTransactions(transactions, month, year);
     const monthName = getMonthName(month);
-    
+
     // Calculate summary
     const summary = filteredTransactions.reduce(
       (acc: { income: number; expenses: number }, t) => {
@@ -91,9 +91,9 @@ export async function downloadPdf(transactions: Transaction[], month: number, ye
       },
       { income: 0, expenses: 0 }
     );
-    
+
     const balance = summary.income - summary.expenses;
-    
+
     // Create HTML content for the PDF
     const html = `
       <html>
@@ -188,16 +188,16 @@ export async function downloadPdf(transactions: Transaction[], month: number, ye
             <h3 style="margin-top: 0; color: #374151;">Summary</h3>
             <div class="summary-item">
               <span>Total Income:</span>
-              <span class="income">₹${summary.income.toFixed(2)}</span>
+              <span class="income">${currency}${summary.income.toFixed(2)}</span>
             </div>
             <div class="summary-item">
               <span>Total Expenses:</span>
-              <span class="expense">-₹${summary.expenses.toFixed(2)}</span>
+              <span class="expense">-${currency}${summary.expenses.toFixed(2)}</span>
             </div>
             <div class="summary-item" style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #dee2e6;">
               <span style="font-weight: bold;">Balance:</span>
               <span class="balance ${balance >= 0 ? 'positive' : 'negative'}">
-                ${balance >= 0 ? '₹' + balance.toFixed(2) : '-₹' + Math.abs(balance).toFixed(2)}
+                ${balance >= 0 ? currency + balance.toFixed(2) : '-' + currency + Math.abs(balance).toFixed(2)}
               </span>
             </div>
           </div>
@@ -205,19 +205,19 @@ export async function downloadPdf(transactions: Transaction[], month: number, ye
           <h3 style="color: #374151; margin-bottom: 10px;">
             Transactions (${filteredTransactions.length})
           </h3>
-          ${filteredTransactions.length === 0 
-            ? '<p style="color: #6b7280; font-style: italic;">No transactions found for this period.</p>'
-            : filteredTransactions.map(t => {
-                const isIncome = t.type.toLowerCase() === 'income';
-                const amount = Number(t.amount) || 0;
-                const date = new Date(t.date);
-                const formattedDate = date.toLocaleDateString('en-IN', {
-                  day: '2-digit',
-                  month: 'short',
-                  year: 'numeric'
-                });
-                
-                return `
+          ${filteredTransactions.length === 0
+        ? '<p style="color: #6b7280; font-style: italic;">No transactions found for this period.</p>'
+        : filteredTransactions.map(t => {
+          const isIncome = t.type.toLowerCase() === 'income';
+          const amount = Number(t.amount) || 0;
+          const date = new Date(t.date);
+          const formattedDate = date.toLocaleDateString('en-IN', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric'
+          });
+
+          return `
                   <div class="transaction">
                     <div>
                       <div class="category">${t.category}</div>
@@ -226,20 +226,20 @@ export async function downloadPdf(transactions: Transaction[], month: number, ye
                       </div>
                     </div>
                     <div class="amount ${isIncome ? 'income' : 'expense'}">
-                      ${isIncome ? '+' : '-'}₹${amount.toFixed(2)}
+                      ${isIncome ? '+' : '-'}${currency}${amount.toFixed(2)}
                     </div>
                   </div>
                 `;
-              }).join('')}
+        }).join('')}
           
           <div class="footer">
             Generated on ${new Date().toLocaleString('en-IN', {
-              day: '2-digit',
-              month: 'short',
-              year: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit'
-            })}
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        })}
           </div>
         </body>
       </html>
@@ -272,7 +272,7 @@ export async function downloadPdf(transactions: Transaction[], month: number, ye
         UTI: 'com.adobe.pdf',
       });
     }
-    
+
     return true;
   } catch (error) {
     console.error('Error generating PDF:', error);

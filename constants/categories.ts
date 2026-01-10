@@ -1,121 +1,18 @@
-export type Category =
-  | "food"
-  | "groceries"
-  | "shopping"
-  | "travel"
-  | "rent"
-  | "entertainment"
-  | "health"
-  | "utilities"
-  | "other";
+import { Ionicons } from '@expo/vector-icons';
 
-/**
- * IMPORTANT RULES:
- * - NO generic words like "order", "payment" in food
- * - Brand names decide category
- * - Shopping brands MUST beat food
- */
-
-export const CATEGORY_KEYWORDS: Record<Category, string[]> = {
-  shopping: [
-    "myntra",
-    "amazon",
-    "flipkart",
-    "ajio",
-    "nykaa",
-    "meesho",
-    "zudio",
-    "westside",
-    "pantaloons",
-    "lifestyle",
-    "decathlon",
-    "hm",
-    "h&m",
-    "clothes",
-    "shopping",
-    "shoes",
-    "dress",
-    "electronics",
-  ],
-
-  food: [
-    "zomato",
-    "swiggy",
-    "ubereats",
-    "restaurant",
-    "cafe",
-    "pizza",
-    "burger",
-    "coffee",
-    "lunch",
-    "dinner",
-    "breakfast",
-  ],
-
-  travel: [
-    "uber",
-    "ola",
-    "rapido",
-    "bus",
-    "train",
-    "flight",
-    "metro",
-    "taxi",
-  ],
-
-  entertainment: [
-    "netflix",
-    "spotify",
-    "prime",
-    "movie",
-    "cinema",
-    "hotstar",
-    "youtube",
-  ],
-
-  health: [
-    "hospital",
-    "doctor",
-    "clinic",
-    "pharmacy",
-    "medical",
-    "medicine",
-  ],
-
-  utilities: [
-    "electricity",
-    "water",
-    "wifi",
-    "internet",
-    "gas",
-    "bill",
-  ],
-
-  rent: [
-    "rent",
-    "hostel",
-    "pg",
-    "apartment",
-  ],
-
-  groceries: [
-    "grocery",
-    "supermarket",
-    "dmart",
-    "bigbasket",
-    "grofers",
-    "spencers",
-    "more",
-    "reliance fresh",
-    "big bazaar",
-    "d-mart",
-    "vegetables",
-    "fruits",
-    "milk",
-    "bread",
-    "eggs",
-    "dairy",
-  ],
-
-  other: [],
+export const DEFAULT_CATEGORY_CONFIG: Record<
+  string,
+  { budget: number; icon: keyof typeof Ionicons.glyphMap; color: string }
+> = {
+  food: { budget: 2000, icon: 'restaurant', color: '#F6C453' },
+  groceries: { budget: 2500, icon: 'basket', color: '#8BC34A' },
+  shopping: { budget: 1500, icon: 'cart', color: '#EF4444' },
+  rent: { budget: 3000, icon: 'home', color: '#22C55E' },
+  healthcare: { budget: 500, icon: 'medkit', color: '#3B82F6' },
+  travel: { budget: 1200, icon: 'airplane', color: '#38BDF8' },
+  personal: { budget: 800, icon: 'person', color: '#EC4899' },
+  education: { budget: 1000, icon: 'school', color: '#8B5CF6' },
+  entertainment: { budget: 700, icon: 'game-controller', color: '#F97316' },
+  utilities: { budget: 900, icon: 'flash', color: '#14B8A6' },
+  others: { budget: 500, icon: 'cube', color: '#9CA3AF' },
 };

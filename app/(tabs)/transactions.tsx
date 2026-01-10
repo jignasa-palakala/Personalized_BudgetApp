@@ -1,5 +1,6 @@
 // app/(tabs)/transactions.tsx
 import { darkColors, lightColors } from '@/constants/colors';
+import { useAuth } from '@/contexts/AuthContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { Picker } from '@react-native-picker/picker';
@@ -21,6 +22,7 @@ type FilterState = {
 export default function TransactionHistory() {
   const router = useRouter();
   const { transactions, refreshTransactions } = useTransactions();
+  const { currency } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState<FilterState>({
@@ -45,11 +47,11 @@ export default function TransactionHistory() {
       if (filters.type !== 'all' && transaction.type !== filters.type) {
         return false;
       }
-      
+
       if (filters.category !== 'all' && transaction.category !== filters.category) {
         return false;
       }
-      
+
       const amount = transaction.amount;
       if (filters.minAmount && amount < parseFloat(filters.minAmount)) {
         return false;
@@ -57,7 +59,7 @@ export default function TransactionHistory() {
       if (filters.maxAmount && amount > parseFloat(filters.maxAmount)) {
         return false;
       }
-      
+
       const transactionDate = new Date(transaction.date);
       if (filters.startDate) {
         const startDate = new Date(filters.startDate);
@@ -68,7 +70,7 @@ export default function TransactionHistory() {
         endDate.setHours(23, 59, 59, 999);
         if (transactionDate > endDate) return false;
       }
-      
+
       return true;
     });
   }, [transactions, filters]);
@@ -97,15 +99,15 @@ export default function TransactionHistory() {
     const amountPrefix = isExpense ? '-' : item.type === 'income' ? '+' : '';
 
     return (
-      <TouchableOpacity 
+      <TouchableOpacity
         style={[styles.transactionItem, { backgroundColor: colors.card }]}
         onPress={() => router.push(`/edit-transaction?id=${item.id}`)}
       >
         <View style={styles.transactionIcon}>
-          <Ionicons 
-            name={getCategoryIcon(item.category)} 
-            size={24} 
-            color={colors.primary} 
+          <Ionicons
+            name={getCategoryIcon(item.category)}
+            size={24}
+            color={colors.primary}
           />
         </View>
         <View style={styles.transactionInfo}>
@@ -117,7 +119,7 @@ export default function TransactionHistory() {
           </Text>
         </View>
         <Text style={[styles.transactionAmount, { color: 'black' }]}>
-          {amountPrefix}₹{Math.abs(item.amount).toFixed(2)}
+          {amountPrefix}{currency}{Math.abs(item.amount).toFixed(2)}
         </Text>
       </TouchableOpacity>
     );
@@ -158,7 +160,7 @@ export default function TransactionHistory() {
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>Transaction History</Text>
         <View style={styles.actions}>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.filterButton, Object.values(filters).some(f => f !== '' && f !== 'all') && styles.activeFilter]}
             onPress={() => setShowFilters(true)}
           >
@@ -167,7 +169,7 @@ export default function TransactionHistory() {
               <View style={[styles.filterBadge, { backgroundColor: colors.primary }]} />
             )}
           </TouchableOpacity>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.filterButton}
             onPress={() => router.push('/add-transaction')}
           >
@@ -198,7 +200,7 @@ export default function TransactionHistory() {
             <Text style={[styles.emptyText, { color: colors.text + '80' }]}>
               No transactions found
             </Text>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={[styles.addButton, { backgroundColor: colors.primary }]}
               onPress={() => router.push('/add-transaction')}
             >
@@ -223,14 +225,14 @@ export default function TransactionHistory() {
                   <Ionicons name="close" size={24} color={colors.text} />
                 </TouchableOpacity>
               </View>
-              
+
               <ScrollView style={styles.filterContainer}>
                 <View style={styles.filterGroup}>
                   <Text style={[styles.filterLabel, { color: colors.text }]}>Type</Text>
                   <View style={[styles.pickerContainer, { backgroundColor: colors.background }]}>
                     <Picker
                       selectedValue={filters.type}
-                      onValueChange={(value) => setFilters({...filters, type: value})}
+                      onValueChange={(value) => setFilters({ ...filters, type: value })}
                       style={{ color: colors.text }}
                     >
                       <Picker.Item label="All Types" value="all" />
@@ -246,15 +248,15 @@ export default function TransactionHistory() {
                   <View style={[styles.pickerContainer, { backgroundColor: colors.background }]}>
                     <Picker
                       selectedValue={filters.category}
-                      onValueChange={(value) => setFilters({...filters, category: value})}
+                      onValueChange={(value) => setFilters({ ...filters, category: value })}
                       style={{ color: colors.text }}
                     >
                       <Picker.Item label="All Categories" value="all" />
                       {categories.map((cat) => (
-                        <Picker.Item 
-                          key={cat} 
-                          label={cat.charAt(0).toUpperCase() + cat.slice(1)} 
-                          value={cat} 
+                        <Picker.Item
+                          key={cat}
+                          label={cat.charAt(0).toUpperCase() + cat.slice(1)}
+                          value={cat}
                         />
                       ))}
                     </Picker>
@@ -265,11 +267,11 @@ export default function TransactionHistory() {
                   <Text style={[styles.filterLabel, { color: colors.text }]}>Amount Range</Text>
                   <View style={styles.amountRangeContainer}>
                     <View style={[styles.inputContainer, { backgroundColor: colors.background, flex: 1 }]}>
-                      <Text style={[styles.currency, { color: colors.text }]}>$</Text>
+                      <Text style={[styles.currency, { color: colors.text }]}>{currency}</Text>
                       <TextInput
                         style={[styles.input, { color: colors.text }]}
                         value={filters.minAmount}
-                        onChangeText={(text) => setFilters({...filters, minAmount: text.replace(/[^0-9.]/g, '')})}
+                        onChangeText={(text) => setFilters({ ...filters, minAmount: text.replace(/[^0-9.]/g, '') })}
                         placeholder="Min"
                         placeholderTextColor={colors.text + '80'}
                         keyboardType="numeric"
@@ -277,11 +279,11 @@ export default function TransactionHistory() {
                     </View>
                     <Text style={[styles.rangeSeparator, { color: colors.text }]}>to</Text>
                     <View style={[styles.inputContainer, { backgroundColor: colors.background, flex: 1 }]}>
-                      <Text style={[styles.currency, { color: colors.text }]}>$</Text>
+                      <Text style={[styles.currency, { color: colors.text }]}>{currency}</Text>
                       <TextInput
                         style={[styles.input, { color: colors.text }]}
                         value={filters.maxAmount}
-                        onChangeText={(text) => setFilters({...filters, maxAmount: text.replace(/[^0-9.]/g, '')})}
+                        onChangeText={(text) => setFilters({ ...filters, maxAmount: text.replace(/[^0-9.]/g, '') })}
                         placeholder="Max"
                         placeholderTextColor={colors.text + '80'}
                         keyboardType="numeric"
@@ -297,7 +299,7 @@ export default function TransactionHistory() {
                       <TextInput
                         style={[styles.input, { color: colors.text }]}
                         value={filters.startDate}
-                        onChangeText={(text) => setFilters({...filters, startDate: text})}
+                        onChangeText={(text) => setFilters({ ...filters, startDate: text })}
                         placeholder="Start Date (YYYY-MM-DD)"
                         placeholderTextColor={colors.text + '80'}
                       />
@@ -308,7 +310,7 @@ export default function TransactionHistory() {
                       <TextInput
                         style={[styles.input, { color: colors.text }]}
                         value={filters.endDate}
-                        onChangeText={(text) => setFilters({...filters, endDate: text})}
+                        onChangeText={(text) => setFilters({ ...filters, endDate: text })}
                         placeholder="End Date (YYYY-MM-DD)"
                         placeholderTextColor={colors.text + '80'}
                       />
@@ -319,7 +321,7 @@ export default function TransactionHistory() {
               </ScrollView>
 
               <View style={styles.modalFooter}>
-                <TouchableOpacity 
+                <TouchableOpacity
                   style={[styles.resetButton, { borderColor: colors.primary }]}
                   onPress={() => setFilters({
                     type: 'all',
@@ -332,7 +334,7 @@ export default function TransactionHistory() {
                 >
                   <Text style={[styles.resetButtonText, { color: colors.primary }]}>Reset Filters</Text>
                 </TouchableOpacity>
-                <TouchableOpacity 
+                <TouchableOpacity
                   style={[styles.applyButton, { backgroundColor: colors.primary }]}
                   onPress={() => setShowFilters(false)}
                 >

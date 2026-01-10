@@ -4,53 +4,49 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-    Alert,
-    Platform,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View
+  Alert,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View
 } from 'react-native';
 import GoalSettingModal from '../../components/GoalSettingModal';
 import { useBudget } from '../../contexts/BudgetContext';
 import { useCategoryGoals } from '../../contexts/CategoryGoalsContext';
 
 import { darkColors, lightColors } from '@/constants/colors';
+import { useAuth } from '@/contexts/AuthContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { CURRENCIES, convertAmount } from '@/utils/exchangeRates';
+import { Modal } from 'react-native';
 import { useTransactions } from '../../contexts/TransactionContext';
 import {
-    copyToClipboard,
-    downloadPdf,
-    exportToJson
+  copyToClipboard,
+  downloadPdf,
+  exportToJson
 } from '../../utils/exportUtils';
 
+
 /* ================= DEFAULT CATEGORY CONFIG (fallback for legacy categories) ================= */
-const DEFAULT_CATEGORY_CONFIG: Record<
-  string,
-  { budget: number; icon: keyof typeof Ionicons.glyphMap; color: string }
-> = {
-  food: { budget: 2000, icon: 'restaurant', color: '#F6C453' },
-  groceries: { budget: 2500, icon: 'basket', color: '#8BC34A' },
-  shopping: { budget: 1500, icon: 'cart', color: '#EF4444' },
-  rent: { budget: 3000, icon: 'home', color: '#22C55E' },
-  healthcare: { budget: 500, icon: 'medkit', color: '#3B82F6' },
-  travel: { budget: 1200, icon: 'airplane', color: '#38BDF8' },
-  personal: { budget: 800, icon: 'person', color: '#EC4899' },
-  education: { budget: 1000, icon: 'school', color: '#8B5CF6' },
-  entertainment: { budget: 700, icon: 'game-controller', color: '#F97316' },
-  utilities: { budget: 900, icon: 'flash', color: '#14B8A6' },
-  others: { budget: 500, icon: 'cube', color: '#9CA3AF' },
-};
+import { DEFAULT_CATEGORY_CONFIG } from '@/constants/categories';
 
 export default function Dashboard() {
   const router = useRouter();
   const { transactions, refreshTransactions } = useTransactions();
   const { categories, savingsGoals, recurringTransactions } = useBudget();
   const { goals, setGoal, getGoal } = useCategoryGoals();
+  const { currency } = useAuth();
+
+  // Dashboard Converter State
+  const [displayCurrency, setDisplayCurrency] = useState<string | null>(null);
+  const [showConverter, setShowConverter] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [isGoalModalVisible, setIsGoalModalVisible] = useState(false);
+
+  const currentCurrency = displayCurrency || currency;
 
   const scheme = useColorScheme();
   const colors = scheme === "dark" ? darkColors : lightColors;
@@ -95,7 +91,17 @@ export default function Dashboard() {
     );
   }, [currentMonthTransactions]);
 
-  const balance = income - expenses;
+  const rawBalance = income - expenses;
+
+  // Convert amounts if display currency is different
+  const convert = (amt: number) => {
+    if (!displayCurrency || displayCurrency === currency) return amt;
+    return convertAmount(amt, currency, displayCurrency);
+  };
+
+  const balance = convert(rawBalance);
+  const displayIncome = convert(income);
+  const displayExpenses = convert(expenses);
 
   const goPrevMonth = () => {
     if (month === 0) {
@@ -120,7 +126,7 @@ export default function Dashboard() {
           Alert.alert('Success', 'Transactions copied to clipboard!');
         }
       } else {
-        const success = await downloadPdf(transactions, month, year);
+        const success = await downloadPdf(transactions, month, year, currency);
         if (success && Platform.OS !== 'web') {
           Alert.alert('Success', 'PDF exported successfully!');
         }
@@ -130,7 +136,7 @@ export default function Dashboard() {
     }
   };
 
-  const categoryTotals: Record<string, {spent: number; goal?: number}> = {};
+  const categoryTotals: Record<string, { spent: number; goal?: number }> = {};
   currentMonthTransactions.forEach((t) => {
     if (t.type.toLowerCase() === 'expense') {
       const c = t.category?.toLowerCase() || 'others';
@@ -144,7 +150,7 @@ export default function Dashboard() {
   // Create merged category config: budget categories + default categories
   const mergedCategoryConfig = useMemo(() => {
     const config: typeof DEFAULT_CATEGORY_CONFIG = { ...DEFAULT_CATEGORY_CONFIG };
-    
+
     // Add budget categories to config
     categories.forEach(cat => {
       config[cat.name.toLowerCase()] = {
@@ -153,7 +159,7 @@ export default function Dashboard() {
         color: cat.color || '#4CAF50',
       };
     });
-    
+
     return config;
   }, [categories]);
 
@@ -216,6 +222,11 @@ export default function Dashboard() {
               <TouchableOpacity onPress={goNextMonth} style={styles.monthNavButton}>
                 <Ionicons name="chevron-forward" size={24} color="#fff" />
               </TouchableOpacity>
+
+              <TouchableOpacity onPress={() => setShowConverter(true)} style={[styles.monthNavButton, { marginRight: 10 }]}>
+                <Ionicons name="swap-horizontal" size={24} color="#fff" />
+              </TouchableOpacity>
+
             </View>
 
             <View style={styles.exportButtonsContainer}>
@@ -233,17 +244,17 @@ export default function Dashboard() {
         {/* Balance Card */}
         <View style={[styles.balanceCard, { backgroundColor: colors.card }]}>
           <Text style={[styles.wallet, { color: colors.text }]}>Default</Text>
-          <Text style={[styles.balance, { color: colors.text }]}>₹ {balance.toFixed(2)}</Text>
+          <Text style={[styles.balance, { color: colors.text }]}>{currentCurrency} {balance.toFixed(2)}</Text>
 
           <View style={styles.row}>
             <View>
               <Text style={[styles.labelText, { color: colors.text }]}>Expense</Text>
-              <Text style={styles.expense}>₹ {expenses.toFixed(2)}</Text>
+              <Text style={styles.expense}>{currentCurrency} {displayExpenses.toFixed(2)}</Text>
             </View>
 
             <View>
               <Text style={[styles.labelText, { color: colors.text }]}>Income</Text>
-              <Text style={styles.income}>₹ {income.toFixed(2)}</Text>
+              <Text style={styles.income}>{currentCurrency} {displayIncome.toFixed(2)}</Text>
             </View>
           </View>
         </View>
@@ -271,14 +282,14 @@ export default function Dashboard() {
           const budgetLimit = config.budget || 0;
           const pct = hasGoal ? (spent / goal) * 100 : (budgetLimit > 0 ? (spent / budgetLimit) * 100 : 0);
           const isExceeded = hasGoal ? (spent > goal) : (budgetLimit > 0 && spent > budgetLimit);
-          
+
           // Show all budget categories, but only show default categories if they have spending
           const isBudgetCategory = categories.some(c => c.name.toLowerCase() === category);
           if (!isBudgetCategory && spent <= 0) return null;
 
           return (
-            <TouchableOpacity 
-              key={category} 
+            <TouchableOpacity
+              key={category}
               style={[styles.expenseRow, { backgroundColor: colors.card }]}
               onPress={() => {
                 setSelectedCategory(category);
@@ -296,12 +307,12 @@ export default function Dashboard() {
                   </Text>
                   {hasGoal && (
                     <Text style={[styles.goalText, { color: isExceeded ? '#EF4444' : colors.text + '80' }]}>
-                      Goal: ₹{goal.toFixed(2)}
+                      Goal: {currency}{goal.toFixed(2)}
                     </Text>
                   )}
                   {!hasGoal && budgetLimit > 0 && (
                     <Text style={[styles.goalText, { color: isExceeded ? '#EF4444' : colors.text + '80' }]}>
-                      Limit: ₹{budgetLimit.toFixed(2)}
+                      Limit: {currency}{budgetLimit.toFixed(2)}
                     </Text>
                   )}
                 </View>
@@ -310,14 +321,14 @@ export default function Dashboard() {
                   <View
                     style={[
                       styles.progressFill,
-                      { 
-                        width: `${Math.min(pct, 100)}%`, 
+                      {
+                        width: `${Math.min(pct, 100)}%`,
                         backgroundColor: isExceeded ? '#EF4444' : config.color,
                       },
                     ]}
                   />
                 </View>
-                
+
                 {isExceeded && (
                   <Text style={styles.exceededText}>Budget Exceeded</Text>
                 )}
@@ -325,7 +336,7 @@ export default function Dashboard() {
 
               <View style={styles.amountContainer}>
                 <Text style={[styles.amount, { color: isExceeded ? '#EF4444' : colors.text }]}>
-                  ₹{spent.toFixed(2)}
+                  {currency}{spent.toFixed(2)}
                 </Text>
                 <Ionicons name="chevron-forward" size={16} color={colors.text + '80'} />
               </View>
@@ -348,7 +359,7 @@ export default function Dashboard() {
                   <View style={styles.goalHeader}>
                     <Text style={[styles.goalName, { color: colors.text }]}>{goal.name}</Text>
                     <Text style={[styles.goalAmount, { color: colors.primary }]}>
-                      ₹{goal.currentAmount.toFixed(0)} / ₹{goal.targetAmount.toFixed(0)}
+                      {currency}{goal.currentAmount.toFixed(0)} / {currency}{goal.targetAmount.toFixed(0)}
                     </Text>
                   </View>
                   <View style={[styles.progressBar, { backgroundColor: colors.border }]}>
@@ -392,7 +403,7 @@ export default function Dashboard() {
                       {rt.description || rt.category}
                     </Text>
                     <Text style={[styles.recurringMeta, { color: colors.text + '80' }]}>
-                      ₹{rt.amount.toFixed(2)} • {rt.frequency} • {new Date(rt.nextDate).toLocaleDateString()}
+                      {currency}{rt.amount.toFixed(2)} • {rt.frequency} • {new Date(rt.nextDate).toLocaleDateString()}
                     </Text>
                   </View>
                 </View>
@@ -420,7 +431,7 @@ export default function Dashboard() {
                         {cat.name} - {percentage.toFixed(0)}% used
                       </Text>
                       <Text style={[styles.alertMeta, { color: '#991B1B' + '80' }]}>
-                        ₹{cat.spent.toFixed(0)} / ₹{cat.limit.toFixed(0)}
+                        {currency}{cat.spent.toFixed(0)} / {currency}{cat.limit.toFixed(0)}
                       </Text>
                     </View>
                   </View>
@@ -442,6 +453,56 @@ export default function Dashboard() {
           }
         }}
       />
+
+      {/* CURRENCY CONVERTER MODAL */}
+      <Modal
+        visible={showConverter}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowConverter(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
+          <View style={{ width: '80%', backgroundColor: colors.card, borderRadius: 20, padding: 20 }}>
+            <Text style={{ fontSize: 20, fontWeight: 'bold', color: colors.text, marginBottom: 20 }}>
+              Convert Currency (Estimate)
+            </Text>
+
+            <TouchableOpacity
+              style={{
+                padding: 15,
+                borderBottomWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: !displayCurrency ? colors.primary + '20' : 'transparent'
+              }}
+              onPress={() => { setDisplayCurrency(null); setShowConverter(false); }}
+            >
+              <Text style={{ fontSize: 16, color: colors.text }}>Original ({currency})</Text>
+            </TouchableOpacity>
+
+            {CURRENCIES.map((c) => (
+              <TouchableOpacity
+                key={c.value}
+                style={{
+                  padding: 15,
+                  borderBottomWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: displayCurrency === c.value ? colors.primary + '20' : 'transparent'
+                }}
+                onPress={() => { setDisplayCurrency(c.value); setShowConverter(false); }}
+              >
+                <Text style={{ fontSize: 16, color: colors.text }}>{c.label}</Text>
+              </TouchableOpacity>
+            ))}
+
+            <TouchableOpacity
+              style={{ padding: 15, alignItems: 'center', marginTop: 10 }}
+              onPress={() => setShowConverter(false)}
+            >
+              <Text style={{ color: colors.primary, fontWeight: 'bold' }}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -510,21 +571,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 15,
   },
-  categoryInfo: { 
+  categoryInfo: {
     flex: 1,
     marginRight: 8,
   },
-  categoryName: { 
+  categoryName: {
     fontWeight: 'bold',
     fontSize: 14,
   },
-  progressBar: { 
-    height: 5, 
-    borderRadius: 3, 
+  progressBar: {
+    height: 5,
+    borderRadius: 3,
     overflow: 'hidden',
     marginTop: 4,
   },
-  amount: { 
+  amount: {
     fontWeight: 'bold',
     fontSize: 14,
   },

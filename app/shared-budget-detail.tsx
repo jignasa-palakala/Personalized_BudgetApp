@@ -2,6 +2,7 @@ import { darkColors, lightColors } from "@/constants/colors";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   useSharedBudget,
+  useSharedTransactions,
   type MemberRole,
 } from "@/contexts/SharedBudgetContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
@@ -24,12 +25,11 @@ import {
 export default function SharedBudgetDetailScreen() {
   const scheme = useColorScheme();
   const colors = scheme === "dark" ? darkColors : lightColors;
-  const { user } = useAuth();
+  const { user, currency } = useAuth();
   const { budgetId } = useLocalSearchParams<{ budgetId: string }>();
   const {
     sharedBudgets,
     getSharedBudget,
-    updateSharedBudget,
     deleteSharedBudget,
     leaveSharedBudget,
     inviteMember,
@@ -38,17 +38,28 @@ export default function SharedBudgetDetailScreen() {
     getUserRole,
     canManageMembers,
     canEditBudget,
+    addSharedTransaction,
   } = useSharedBudget();
+
+  const { transactions, loading: loadingTransactions } = useSharedTransactions(budgetId as string);
 
   const [budget, setBudget] = useState(
     sharedBudgets.find((b) => b.id === budgetId) || null
   );
   const [loading, setLoading] = useState(!budget);
+
+  // Invite State
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<MemberRole>("member");
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  // Expense State
+  const [showExpenseModal, setShowExpenseModal] = useState(false);
+  const [expenseAmount, setExpenseAmount] = useState("");
+  const [expenseDescription, setExpenseDescription] = useState("");
+  const [addingExpense, setAddingExpense] = useState(false);
 
   useEffect(() => {
     if (budgetId) {
@@ -63,6 +74,37 @@ export default function SharedBudgetDetailScreen() {
       }
     }
   }, [budgetId, sharedBudgets]);
+
+  const handleAddExpense = async () => {
+    if (!expenseAmount || isNaN(Number(expenseAmount))) {
+      Alert.alert("Error", "Please enter a valid amount");
+      return;
+    }
+    if (!expenseDescription.trim()) {
+      Alert.alert("Error", "Please enter a description");
+      return;
+    }
+
+    try {
+      setAddingExpense(true);
+      await addSharedTransaction(budgetId as string, {
+        budgetId: budgetId as string,
+        amount: Number(expenseAmount),
+        description: expenseDescription.trim(),
+        paidBy: user?.uid || "",
+        paidByName: user?.email || "Unknown",
+        createdBy: user?.uid || "",
+      });
+      setExpenseAmount("");
+      setExpenseDescription("");
+      setShowExpenseModal(false);
+      Alert.alert("Success", "Expense added!");
+    } catch (error: any) {
+      Alert.alert("Error", error.message || "Failed to add expense");
+    } finally {
+      setAddingExpense(false);
+    }
+  };
 
   const handleInvite = async () => {
     if (!inviteEmail.trim()) {
@@ -188,7 +230,6 @@ export default function SharedBudgetDetailScreen() {
     );
   }
 
-  const userRole = getUserRole(budgetId);
   const canManage = canManageMembers(budgetId);
   const isOwner = budget.createdBy === user?.uid;
 
@@ -327,6 +368,47 @@ export default function SharedBudgetDetailScreen() {
           })}
         </View>
 
+        {/* Transactions Section */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Shared Expenses</Text>
+            <TouchableOpacity
+              onPress={() => setShowExpenseModal(true)}
+              style={[styles.addButton, { backgroundColor: colors.primary }]}
+            >
+              <Ionicons name="add" size={20} color="#fff" />
+              <Text style={styles.addButtonText}>Add Expense</Text>
+            </TouchableOpacity>
+          </View>
+
+          {loadingTransactions ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : transactions.length === 0 ? (
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+              No expenses yet. Add one!
+            </Text>
+          ) : (
+            transactions.map((tx) => (
+              <View key={tx.id} style={[styles.transactionCard, { backgroundColor: colors.card }]}>
+                <View style={styles.transactionIcon}>
+                  <Ionicons name="cart-outline" size={24} color={colors.primary} />
+                </View>
+                <View style={styles.transactionDetails}>
+                  <Text style={[styles.transactionDesc, { color: colors.text }]}>
+                    {tx.description}
+                  </Text>
+                  <Text style={[styles.transactionMeta, { color: colors.textSecondary }]}>
+                    {tx.paidByName} • {new Date(tx.date.toString()).toLocaleDateString()}
+                  </Text>
+                </View>
+                <Text style={[styles.transactionAmount, { color: colors.text }]}>
+                  {currency}{tx.amount.toFixed(2)}
+                </Text>
+              </View>
+            ))
+          )}
+        </View>
+
         {/* Actions */}
         <View style={styles.actionsSection}>
           {isOwner && (
@@ -428,6 +510,69 @@ export default function SharedBudgetDetailScreen() {
                   <>
                     <Ionicons name="send-outline" size={20} color="#fff" />
                     <Text style={styles.modalButtonText}>Send Invitation</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Expense Modal */}
+      <Modal
+        visible={showExpenseModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowExpenseModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Add Expense</Text>
+              <TouchableOpacity onPress={() => setShowExpenseModal(false)}>
+                <Ionicons name="close" size={24} color={colors.text} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.modalBody}>
+              <View style={styles.inputGroup}>
+                <Text style={[styles.label, { color: colors.text }]}>Amount</Text>
+                <TextInput
+                  style={[styles.input, { backgroundColor: colors.background, color: colors.text }]}
+                  placeholder="0.00"
+                  placeholderTextColor={colors.textSecondary}
+                  value={expenseAmount}
+                  onChangeText={setExpenseAmount}
+                  keyboardType="decimal-pad"
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={[styles.label, { color: colors.text }]}>Description</Text>
+                <TextInput
+                  style={[styles.input, { backgroundColor: colors.background, color: colors.text }]}
+                  placeholder="What was this for?"
+                  placeholderTextColor={colors.textSecondary}
+                  value={expenseDescription}
+                  onChangeText={setExpenseDescription}
+                />
+              </View>
+
+              <TouchableOpacity
+                style={[
+                  styles.modalButton,
+                  { backgroundColor: colors.primary },
+                  addingExpense && styles.modalButtonDisabled,
+                ]}
+                onPress={handleAddExpense}
+                disabled={addingExpense}
+              >
+                {addingExpense ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <>
+                    <Ionicons name="add-circle-outline" size={20} color="#fff" />
+                    <Text style={styles.modalButtonText}>Add Expense</Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -565,6 +710,61 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "700",
     marginBottom: 12,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  addButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    gap: 4,
+  },
+  addButtonText: {
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  emptyText: {
+    textAlign: "center",
+    fontStyle: "italic",
+    padding: 20,
+  },
+  transactionCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 8,
+  },
+  transactionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(0,0,0,0.05)",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 12,
+  },
+  transactionDetails: {
+    flex: 1,
+  },
+  transactionDesc: {
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  transactionMeta: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  transactionAmount: {
+    fontSize: 16,
+    fontWeight: "700",
   },
   memberCard: {
     borderRadius: 12,

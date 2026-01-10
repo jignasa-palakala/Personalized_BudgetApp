@@ -1,0 +1,14 @@
+Input                          | Predicted       | Confidence
+-----------------------------------------------------------------
+buying a new pen               | shopping        | 0.5778
+cab to office                  | travel          | 0.3196
+popcorn at cinema              | entertainment   | 0.3360
+paying house help              | shopping        | 0.2088
+received interest              | income          | 0.3616
+salary credited                | income          | 0.4125
+shopping at dmart              | shopping        | 0.7560
+purchased new shoes            | shopping        | 0.5292
+paid electricity bill          | utilities       | 0.3009
+doctor consultation fee        | health          | 0.2885
+bought vegetables              | food            | 0.3519
+unknown expense description    | others          | 0.3236

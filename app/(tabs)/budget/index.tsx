@@ -22,7 +22,7 @@ type FeatureCardProps = {
 
 const FeatureCard = ({ title, description, icon, screen, colors }: FeatureCardProps) => {
   const router = useRouter();
-  
+
   return (
     <TouchableOpacity
       style={[styles.card, { backgroundColor: colors.card }]}
@@ -76,8 +76,8 @@ export default function BudgetScreen() {
     // Calculate total budget limits
     const totalBudget = categories.reduce((sum, cat) => sum + (cat.limit || 0), 0);
 
-    // Calculate total spent this month
-    const totalSpent = categories.reduce((sum, cat) => sum + (cat.spent || 0), 0);
+    // Calculate total spent this month (use actual expenses, not just budget categories)
+    const totalSpent = thisMonthExpenses;
 
     // Calculate upcoming recurring transactions (next 7 days)
     const upcomingRecurring = recurringTransactions.filter(rt => {
@@ -102,7 +102,7 @@ export default function BudgetScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView 
+      <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
@@ -142,6 +142,13 @@ export default function BudgetScreen() {
             screen="/shared-budgets"
             colors={colors}
           />
+          <FeatureCard
+            title="Budget Alerts"
+            description="View budget warnings and limits"
+            icon="warning"
+            screen="/budget/alerts"
+            colors={colors}
+          />
         </View>
 
         {/* Quick Stats Section */}
@@ -163,7 +170,7 @@ export default function BudgetScreen() {
               <Text style={[styles.statLabel, { color: colors.text + '80' }]}>Saved</Text>
             </View>
           </View>
-          
+
           <View style={styles.statsGrid}>
             <View style={[styles.statCard, { backgroundColor: '#FF980010' }]}>
               <Ionicons name="pricetag-outline" size={20} color="#FF9800" style={{ marginBottom: 4 }} />

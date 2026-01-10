@@ -2,6 +2,7 @@ import AnalyticsChart from "@/components/analytics-chart";
 import AnalyticsSummary from "@/components/analytics-summary";
 import CategoryPieChart from "@/components/category-pie-chart";
 import { darkColors, lightColors } from "@/constants/colors";
+import { useAuth } from "@/contexts/AuthContext";
 import { useTransactions } from "@/contexts/TransactionContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { generateExpensesPDF } from "@/utils/pdfGenerator";
@@ -13,9 +14,10 @@ export default function AnalyticsScreen() {
   const colors = scheme === "dark" ? darkColors : lightColors;
 
   const { transactions } = useTransactions();
+  const { currency } = useAuth();
 
   const handleDownloadPDF = async () => {
-    await generateExpensesPDF(transactions);
+    await generateExpensesPDF(transactions, currency);
   };
 
   return (
@@ -28,7 +30,7 @@ export default function AnalyticsScreen() {
           <Text style={[styles.title, { color: colors.text }]}>
             Analytics
           </Text>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.downloadButton, { backgroundColor: colors.primary }]}
             onPress={handleDownloadPDF}
           >
@@ -39,7 +41,7 @@ export default function AnalyticsScreen() {
 
 
         <AnalyticsSummary transactions={transactions} />
-        
+
         <CategoryPieChart transactions={transactions} />
 
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Monthly Trends</Text>

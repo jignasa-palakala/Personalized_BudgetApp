@@ -2,14 +2,14 @@ import { Transaction } from '@/contexts/TransactionContext';
 import * as Print from 'expo-print';
 import { shareAsync } from 'expo-sharing';
 
-export const generateExpensesPDF = async (transactions: Transaction[]) => {
+export const generateExpensesPDF = async (transactions: Transaction[], currency: string = '₹') => {
   try {
     // Filter only expense transactions
     const expenses = transactions.filter(t => t.type === 'expense');
-    
+
     // Calculate total expenses
     const totalExpenses = expenses.reduce((sum, t) => sum + t.amount, 0);
-    
+
     // Format date
     const formatDate = (timestamp: number) => {
       return new Date(timestamp).toLocaleDateString('en-US', {
@@ -66,7 +66,7 @@ export const generateExpensesPDF = async (transactions: Transaction[]) => {
           </div>
           
           <div class="total">
-            Total Expenses: $${totalExpenses.toFixed(2)}
+            Total Expenses: ${currency}${totalExpenses.toFixed(2)}
           </div>
           
           <table>
@@ -83,7 +83,7 @@ export const generateExpensesPDF = async (transactions: Transaction[]) => {
                 <tr>
                   <td>${formatDate(expense.date)}</td>
                   <td>${expense.category}</td>
-                  <td>$${expense.amount.toFixed(2)}</td>
+                  <td>${currency}${expense.amount.toFixed(2)}</td>
                   <td>${expense.note || '-'}</td>
                 </tr>
               `).join('')}
