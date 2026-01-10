@@ -98,6 +98,7 @@ export default function AddTransaction() {
   const [showDate, setShowDate] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  const [isManualCategory, setIsManualCategory] = useState(false);
 
   // Update category if current one is not in the list
   useEffect(() => {
@@ -108,6 +109,9 @@ export default function AddTransaction() {
 
   /* ================= ML CATEGORIZATION ================= */
   useEffect(() => {
+    // If the user manually selected a category, skip ML auto-correction
+    if (isManualCategory) return;
+
     const timer = setTimeout(async () => {
       if (!note || note.trim().length < 3) return;
 
@@ -133,7 +137,7 @@ export default function AddTransaction() {
     }, 1000); // 1.5s debounce
 
     return () => clearTimeout(timer);
-  }, [note, amount]);
+  }, [note, amount, isManualCategory]);
 
   /* ================= SAVE ================= */
   const saveTransaction = async () => {
@@ -173,64 +177,6 @@ export default function AddTransaction() {
       console.log("G. Setting loading to false");
       setLoading(false);
     };
-  };
-
-  /* ================= POPUP SELECT LIST ================= */
-  const ListModal = ({ title, list, onSelect, onClose }: any) => {
-    const slide = useRef(new Animated.Value(300)).current;
-
-    Animated.spring(slide, {
-      toValue: 0,
-      useNativeDriver: true,
-    }).start();
-
-    return (
-      <View style={styles.modalOverlay}>
-        <Animated.View
-          style={[
-            styles.modalBox,
-            {
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              transform: [{ translateY: slide }],
-            },
-          ]}
-        >
-          <View style={{ alignItems: "center", marginBottom: 10 }}>
-            <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
-          </View>
-
-          <Text style={[styles.modalTitle, { color: colors.text }]}>{title}</Text>
-
-          <ScrollView style={{ maxHeight: 300 }}>
-            {list.map((v: string) => (
-              <AnimatedButton
-                key={v}
-                style={({ pressed }) => [
-                  styles.modalItem,
-                  { backgroundColor: pressed ? colors.inputBackground : "transparent" },
-                ]}
-                onPress={() => {
-                  onSelect(v);
-                  onClose();
-                }}
-              >
-                <Text style={{ color: colors.text }}>{v}</Text>
-              </AnimatedButton>
-            ))}
-          </ScrollView>
-
-          <LinearGradient
-            colors={scheme === "dark" ? ["#0EA5E9", "#38BDF8"] : ["#FF6B6B", "#4ECDC4"]}
-            style={styles.cancelBtn}
-          >
-            <AnimatedButton onPress={onClose}>
-              <Text style={styles.cancelText}>Close</Text>
-            </AnimatedButton>
-          </LinearGradient>
-        </Animated.View>
-      </View>
-    );
   };
 
   return (
@@ -370,8 +316,13 @@ export default function AddTransaction() {
           <ListModal
             title="Select Category"
             list={categories}
-            onSelect={setCategory}
+            onSelect={(cat: string) => {
+              setCategory(cat);
+              setIsManualCategory(true);
+            }}
             onClose={() => setShowCategoryModal(false)}
+            colors={colors}
+            scheme={scheme}
           />
         )}
 
@@ -381,12 +332,74 @@ export default function AddTransaction() {
             list={accounts}
             onSelect={setAccount}
             onClose={() => setShowAccountModal(false)}
+            colors={colors}
+            scheme={scheme}
           />
         )}
       </SafeAreaView>
     </LinearGradient>
   );
 }
+
+/* ================= POPUP SELECT LIST ================= */
+const ListModal = ({ title, list, onSelect, onClose, colors, scheme }: any) => {
+  const slide = useRef(new Animated.Value(300)).current;
+
+  React.useEffect(() => {
+    Animated.spring(slide, {
+      toValue: 0,
+      useNativeDriver: true,
+    }).start();
+  }, []);
+
+  return (
+    <View style={styles.modalOverlay}>
+      <Animated.View
+        style={[
+          styles.modalBox,
+          {
+            backgroundColor: colors.card,
+            borderColor: colors.border,
+            transform: [{ translateY: slide }],
+          },
+        ]}
+      >
+        <View style={{ alignItems: "center", marginBottom: 10 }}>
+          <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
+        </View>
+
+        <Text style={[styles.modalTitle, { color: colors.text }]}>{title}</Text>
+
+        <ScrollView style={{ maxHeight: 300 }}>
+          {list.map((v: string) => (
+            <AnimatedButton
+              key={v}
+              style={({ pressed }: any) => [
+                styles.modalItem,
+                { backgroundColor: pressed ? colors.inputBackground : "transparent" },
+              ]}
+              onPress={() => {
+                onSelect(v);
+                onClose();
+              }}
+            >
+              <Text style={{ color: colors.text }}>{v}</Text>
+            </AnimatedButton>
+          ))}
+        </ScrollView>
+
+        <LinearGradient
+          colors={scheme === "dark" ? ["#0EA5E9", "#38BDF8"] : ["#FF6B6B", "#4ECDC4"]}
+          style={styles.cancelBtn}
+        >
+          <AnimatedButton onPress={onClose}>
+            <Text style={styles.cancelText}>Close</Text>
+          </AnimatedButton>
+        </LinearGradient>
+      </Animated.View>
+    </View>
+  );
+};
 
 /* ================= DROPDOWN ================= */
 const Dropdown = ({ label, value, onPress, colors, icon }: any) => (
