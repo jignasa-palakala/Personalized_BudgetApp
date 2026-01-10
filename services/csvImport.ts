@@ -47,18 +47,19 @@ export function mapRowToImportedTransaction(row: CsvRow): ImportedTransaction {
   const keys = Object.keys(row);
   const find = (names: string[]) => {
     for (const n of names) {
-      const idx = keys.findIndex(k => k.toLowerCase() === n.toLowerCase());
+      const idx = keys.findIndex(k => k.toLowerCase().includes(n.toLowerCase()));
       if (idx !== -1) return row[keys[idx]];
     }
     return null;
   };
 
-  const dateRaw = find(['date', 'transaction_date', 'timestamp']);
-  const amountRaw = find(['amount', 'transaction_amount', 'value', 'amt']);
-  const categoryRaw = find(['category', 'cat']);
-  const noteRaw = find(['note', 'description', 'memo']);
-  const accountRaw = find(['account', 'acct']);
-  const typeRaw = find(['type', 'transaction_type']);
+  // Expanded field name detection for any CSV format
+  const dateRaw = find(['date', 'transaction_date', 'timestamp', 'time', 'created', 'posted', 'dt', 'day']);
+  const amountRaw = find(['amount', 'transaction_amount', 'value', 'amt', 'sum', 'total', 'price', 'cost', 'debit', 'credit', 'debit_amount', 'credit_amount']);
+  const categoryRaw = find(['category', 'cat', 'type', 'classification', 'group', 'label']);
+  const noteRaw = find(['note', 'description', 'memo', 'details', 'remarks', 'comment', 'narration', 'particulars']);
+  const accountRaw = find(['account', 'acct', 'from', 'to', 'source', 'destination', 'wallet', 'card', 'bank']);
+  const typeRaw = find(['type', 'transaction_type', 'txn_type', 'kind', 'class']);
 
   const { amount, inferredType } = parseAmount(amountRaw as string | null);
   const tType: 'expense' | 'income' | 'transfer' =

@@ -22,84 +22,129 @@ function determineCategory(text: string, isCredit: boolean): string {
 }
 
 const SMS_REGEXES = [
-  // Format: "Received ₹5,000 from Dad. UPI Ref: 1234567890"
+  // Generic amount patterns - more flexible
   {
-    regex: /Received\s+₹?\s*([\d,]+(?:\.\d+)?)\s+from\s+([^\n.]+?)(?:\.|\s+UPI|$)/i,
-    parse: (match: RegExpMatchArray): ImportedTransaction => {
+    regex: /(?:₹|INR|Rs\.?|Rs)?\s*([\d,]+(?:\.\d{2})?)\s*(?:credited|received|debited|paid|charged|spent|deducted)/i,
+    parse: (match: RegExpMatchArray, line: string): ImportedTransaction => {
       const amount = parseFloat(match[1].replace(/,/g, ''));
-      const from = match[2].trim();
-      const category = determineCategory(from, true);
+      const isCredit = /credited|received/i.test(line);
+      const category = determineCategory(line, isCredit);
       
       return {
-        type: 'income',
+        type: isCredit ? 'income' : 'expense',
         amount: amount,
         category: category,
         account: 'bank',
-        note: `Received from ${from}`,
+        note: line.substring(0, 100) + (line.length > 100 ? '...' : ''),
         date: Date.now(),
       };
     },
   },
-  // Format: "Acct XX1234 credited with INR 25,000.00 on 25-DEC-2025 14:30 by a/c transfer"
+  // UPI transaction patterns
   {
-    regex: /Acct\s+\w+\s+credited\s+with\s+INR?\s*([\d,]+(?:\.\d+)?)\s+on\s+(\d{1,2}-[A-Z]{3}-\d{4})\s+\d{1,2}:\d{2}\s+(?:by\s+)?([^\n.]+)/i,
-    parse: (match: RegExpMatchArray): ImportedTransaction => {
-      const amount = parseFloat(match[1].replace(/,/g, ''));
-      const date = new Date(match[2]);
-      const method = match[3].trim();
-      const category = determineCategory(method, true);
+    regex: /(?:UPI|upi)\s*(?:ref|reference|txn|transaction)?\s*(?:no|num|number)?[:\s]*([A-Z0-9]+).*?(?:₹|INR|Rs\.?|Rs)?\s*([\d,]+(?:\.\d{2})?)/i,
+    parse: (match: RegExpMatchArray, line: string): ImportedTransaction => {
+      const amount = parseFloat(match[2].replace(/,/g, ''));
+      const isCredit = /credited|received|from/i.test(line);
+      const category = determineCategory(line, isCredit);
       
       return {
-        type: 'income',
+        type: isCredit ? 'income' : 'expense',
         amount: amount,
         category: category,
-        account: 'bank',
-        note: `Credit via ${method}`,
-        date: date.getTime() || Date.now(),
+        account: 'upi',
+        note: `UPI Transaction: ${line.substring(0, 80)}...`,
+        date: Date.now(),
       };
     },
   },
-  // Format: "INR 10,000.00 credited to A/c No. XXXX1234 on 25-DEC-2025 at 14:30:22"
+  // Card transaction patterns
   {
-    regex: /INR?\s*([\d,]+(?:\.\d+)?)\s+credited\s+to\s+[a-zA-Z0-9\s.]+\s+on\s+(\d{1,2}-[A-Z]{3}-\d{4})\s+at\s+\d{1,2}:\d{1,2}/i,
-    parse: (match: RegExpMatchArray): ImportedTransaction => {
-      const amount = parseFloat(match[1].replace(/,/g, ''));
-      const date = new Date(match[2]);
-      const category = determineCategory(match[0], true);
+    regex: /(?:card|debit|credit)\s*(?:no|num|number)?[:\s]*([A-Z0-9]+).*?(?:₹|INR|Rs\.?|Rs)?\s*([\d,]+(?:\.\d{2})?)/i,
+    parse: (match: RegExpMatchArray, line: string): ImportedTransaction => {
+      const amount = parseFloat(match[2].replace(/,/g, ''));
+      const isCredit = /credited|received|refund/i.test(line);
+      const category = determineCategory(line, isCredit);
       
       return {
-        type: 'income',
+        type: isCredit ? 'income' : 'expense',
         amount: amount,
         category: category,
-        account: 'bank',
-        note: 'Bank credit',
-        date: date.getTime() || Date.now(),
+        account: 'card',
+        note: `Card Transaction: ${line.substring(0, 80)}...`,
+        date: Date.now(),
       };
     },
   },
-  // Format: "Paid Rs.100.00 to MERCHANT on 01/01/23. Avl bal Rs.1000.00"
+  // Net banking patterns
   {
-    regex: /Paid\s+Rs\.?\s*([\d,]+(?:\.\d+)?)\s+to\s+([^\n]+?)\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})/i,
-    parse: (match: RegExpMatchArray): ImportedTransaction => ({
-      type: 'expense',
-      amount: parseFloat(match[1].replace(/,/g, '')),
-      category: 'shopping',
-      account: 'bank',
-      note: `Payment to ${match[2].trim()}`,
-      date: new Date(match[3]).getTime() || Date.now(),
-    }),
+    regex: /(?:netbanking|net banking|online banking|internet banking).*?(?:₹|INR|Rs\.?|Rs)?\s*([\d,]+(?:\.\d{2})?)/i,
+    parse: (match: RegExpMatchArray, line: string): ImportedTransaction => {
+      const amount = parseFloat(match[1].replace(/,/g, ''));
+      const isCredit = /credited|received|deposit/i.test(line);
+      const category = determineCategory(line, isCredit);
+      
+      return {
+        type: isCredit ? 'income' : 'expense',
+        amount: amount,
+        category: category,
+        account: 'netbanking',
+        note: `Net Banking: ${line.substring(0, 80)}...`,
+        date: Date.now(),
+      };
+    },
   },
-  // Format: "You've received Rs.1000.00 from SENDER on 01/01/23"
+  // ATM transaction patterns
   {
-    regex: /received\s+Rs\.?\s*([\d,]+(?:\.\d+)?)\s+from\s+([^\n]+?)\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})/i,
-    parse: (match: RegExpMatchArray): ImportedTransaction => ({
-      type: 'income',
-      amount: parseFloat(match[1].replace(/,/g, '')),
-      category: 'other',
-      account: 'bank',
-      note: `Received from ${match[2].trim()}`,
-      date: new Date(match[3]).getTime() || Date.now(),
-    }),
+    regex: /(?:ATM|atm)\s*(?:withdrawal|withdraw|debit).*?(?:₹|INR|Rs\.?|Rs)?\s*([\d,]+(?:\.\d{2})?)/i,
+    parse: (match: RegExpMatchArray, line: string): ImportedTransaction => {
+      const amount = parseFloat(match[1].replace(/,/g, ''));
+      
+      return {
+        type: 'expense',
+        amount: amount,
+        category: 'cash',
+        account: 'atm',
+        note: `ATM Withdrawal: ${line.substring(0, 80)}...`,
+        date: Date.now(),
+      };
+    },
+  },
+  // Generic balance update patterns
+  {
+    regex: /(?:balance|bal|available balance|avl bal).*?(?:₹|INR|Rs\.?|Rs)?\s*([\d,]+(?:\.\d{2})?)/i,
+    parse: (match: RegExpMatchArray, line: string): ImportedTransaction => {
+      const amount = parseFloat(match[1].replace(/,/g, ''));
+      const isCredit = /credited|received|added|increased/i.test(line);
+      const category = determineCategory(line, isCredit);
+      
+      return {
+        type: isCredit ? 'income' : 'expense',
+        amount: amount,
+        category: category,
+        account: 'bank',
+        note: `Balance Update: ${line.substring(0, 80)}...`,
+        date: Date.now(),
+      };
+    },
+  },
+  // Fallback: Any line with amount and currency
+  {
+    regex: /(?:₹|INR|Rs\.?|Rs)?\s*([\d,]+(?:\.\d{2})?)/i,
+    parse: (match: RegExpMatchArray, line: string): ImportedTransaction => {
+      const amount = parseFloat(match[1].replace(/,/g, ''));
+      const isCredit = /credited|received|refund|deposit|added/i.test(line);
+      const category = determineCategory(line, isCredit);
+      
+      return {
+        type: isCredit ? 'income' : 'expense',
+        amount: amount,
+        category: category,
+        account: 'bank',
+        note: line.substring(0, 100) + (line.length > 100 ? '...' : ''),
+        date: Date.now(),
+      };
+    },
   },
 ];
 
@@ -114,7 +159,7 @@ export function parseSmsToTransactions(smsText: string): ImportedTransaction[] {
       const match = line.match(regex);
       if (match) {
         try {
-          transactions.push(parse(match));
+          transactions.push(parse(match, line));
           break; // Move to next line after successful match
         } catch (e) {
           console.warn('Failed to parse SMS line:', line, e);

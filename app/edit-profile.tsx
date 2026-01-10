@@ -1,11 +1,10 @@
 import { darkColors, lightColors } from "@/constants/colors";
-import { auth } from "@/firebase";
+import { useAuth } from "@/contexts/AuthContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { CURRENCIES } from "@/utils/exchangeRates";
 import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 type ProfileForm = {
@@ -19,34 +18,27 @@ type ProfileForm = {
 export default function EditProfileScreen() {
   const scheme = useColorScheme();
   const colors = scheme === "dark" ? darkColors : lightColors;
+  const { userProfile, updateProfile } = useAuth();
 
   const [form, setForm] = useState<ProfileForm>({
-    name: auth.currentUser?.displayName || "",
-    dateOfBirth: "",
-    country: "",
-    profession: "",
-    currency: "",
+    name: userProfile?.name || "",
+    dateOfBirth: userProfile?.dateOfBirth || "",
+    country: userProfile?.country || "",
+    profession: userProfile?.profession || "",
+    currency: userProfile?.currency || "",
   });
 
   const [showCurrencyModal, setShowCurrencyModal] = useState(false);
 
-  useEffect(() => {
-    const load = async () => {
-      const stored = await AsyncStorage.getItem("profile");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        setForm((prev) => ({
-          ...prev,
-          ...parsed, // merge safely
-        }));
-      }
-    };
-    load();
-  }, []);
-
   const saveProfile = async () => {
-    await AsyncStorage.setItem("profile", JSON.stringify(form));
-    router.replace("/profile");
+    try {
+      await updateProfile(form);
+      router.replace("/profile");
+    } catch (error) {
+      console.error("Failed to update profile:", error);
+      // You could show an alert here
+      alert("Failed to save profile. Please try again.");
+    }
   };
 
   return (
@@ -193,7 +185,7 @@ function Input({
 /* ---------- Styles ---------- */
 
 const styles = StyleSheet.create({
-  container: { padding: 20 },
+  container: { padding: 20, paddingTop: 25 },
   title: { fontSize: 22, fontWeight: "700", marginBottom: 24 },
   inputBlock: { marginBottom: 16 },
   input: {

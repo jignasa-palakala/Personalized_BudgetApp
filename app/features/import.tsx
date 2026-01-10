@@ -1,6 +1,7 @@
-import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
 import { Alert, Button, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { darkColors, lightColors } from '../../constants/colors';
 import { ImportProvider, useImport } from '../../contexts/ImportContext';
 import { useTransactions } from '../../contexts/TransactionContext';
@@ -131,6 +132,7 @@ type ImportTab = 'csv' | 'sms';
 
 function ImportPageInner() {
   const { importedRows, importFromCsvString, clear } = useImport();
+  const params = useLocalSearchParams<{ tab: string }>();
   const [activeTab, setActiveTab] = useState<ImportTab>('csv');
   const [inputText, setInputText] = useState('');
   const [isParsing, setIsParsing] = useState(false);
@@ -139,6 +141,15 @@ function ImportPageInner() {
   const colors = colorScheme === 'dark' ? darkColors : lightColors;
   const styles = createStyles(colors);
   const router = useRouter();
+
+  // Set active tab based on URL parameter
+  useEffect(() => {
+    if (params.tab === 'sms') {
+      setActiveTab('sms');
+    } else if (params.tab === 'csv') {
+      setActiveTab('csv');
+    }
+  }, [params.tab]);
 
   const handleParse = async () => {
     if (!inputText.trim()) return;
@@ -171,9 +182,9 @@ function ImportPageInner() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView contentContainerStyle={styles.container}>
-      <View style={styles.tabContainer}>
+        <View style={styles.tabContainer}>
           <Button 
             title="CSV Import" 
             onPress={() => setActiveTab('csv')} 
@@ -187,62 +198,62 @@ function ImportPageInner() {
           />
         </View>
 
-      <Text style={styles.title}>
-        {activeTab === 'csv' ? 'CSV Import' : 'SMS Import'}
-      </Text>
-      
-      <TextInput
-        multiline
-        value={inputText}
-        onChangeText={setInputText}
-        placeholder={
-          activeTab === 'csv' 
-            ? 'Paste CSV here (first line headers)'
-            : 'Paste SMS transaction messages here (one per line)'
-        }
-        style={styles.input}
-        placeholderTextColor={colors.textSecondary}
-        textAlignVertical="top"
-      />
-      
-      <View style={styles.buttonRow}>
-        <Button 
-          title={isParsing ? 'Parsing...' : 'Parse'} 
-          onPress={handleParse} 
-          disabled={isParsing || !inputText.trim()}
+        <Text style={styles.title}>
+          {activeTab === 'csv' ? 'CSV Import' : 'SMS Import'}
+        </Text>
+        
+        <TextInput
+          multiline
+          value={inputText}
+          onChangeText={setInputText}
+          placeholder={
+            activeTab === 'csv' 
+              ? 'Paste CSV here (first line headers)'
+              : 'Paste SMS transaction messages here (one per line)'
+          }
+          style={styles.input}
+          placeholderTextColor={colors.textSecondary}
+          textAlignVertical="top"
         />
-        <View style={styles.buttonSpacer} />
-        <Button 
-          title="Clear" 
-          onPress={handleClear} 
-          color="#888" 
-          disabled={!inputText && importedRows.length === 0}
-        />
-      </View>
+        
+        <View style={styles.buttonRow}>
+          <Button 
+            title={isParsing ? 'Parsing...' : 'Parse'} 
+            onPress={handleParse} 
+            disabled={isParsing || !inputText.trim()}
+          />
+          <View style={styles.buttonSpacer} />
+          <Button 
+            title="Clear" 
+            onPress={handleClear} 
+            color="#888" 
+            disabled={!inputText && importedRows.length === 0}
+          />
+        </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Parsed rows: {importedRows.length}</Text>
-        <ImportActions />
-        {importedRows.length > 0 && (
-          <View style={styles.previewContainer}>
-            <Text style={styles.previewTitle}>Preview:</Text>
-            {importedRows.slice(0, 5).map((r, idx) => (
-              <View key={idx} style={styles.previewItem}>
-                {Object.entries(r).map(([k, v]) => (
-                  <Text key={k} style={styles.previewText}>
-                    <Text style={styles.previewLabel}>{k}:</Text> {String(v)}
-                  </Text>
-                ))}
-              </View>
-            ))}
-            {importedRows.length > 5 && (
-              <Text style={styles.moreItems}>+ {importedRows.length - 5} more items</Text>
-            )}
-          </View>
-        )}
-      </View>
-    </ScrollView>
-    </View>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Parsed rows: {importedRows.length}</Text>
+          <ImportActions />
+          {importedRows.length > 0 && (
+            <View style={styles.previewContainer}>
+              <Text style={styles.previewTitle}>Preview:</Text>
+              {importedRows.slice(0, 5).map((r, idx) => (
+                <View key={idx} style={styles.previewItem}>
+                  {Object.entries(r).map(([k, v]) => (
+                    <Text key={k} style={styles.previewText}>
+                      <Text style={styles.previewLabel}>{k}:</Text> {String(v)}
+                    </Text>
+                  ))}
+                </View>
+              ))}
+              {importedRows.length > 5 && (
+                <Text style={styles.moreItems}>+ {importedRows.length - 5} more items</Text>
+              )}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 

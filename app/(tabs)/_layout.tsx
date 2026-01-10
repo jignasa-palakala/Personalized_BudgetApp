@@ -2,13 +2,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { Tabs, useRouter } from "expo-router";
 import { useState } from "react";
 import {
-    Modal,
-    Pressable,
-    SafeAreaView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View
+  Modal,
+  Pressable,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View
 } from "react-native";
 
 import { darkColors, lightColors } from "@/constants/colors";
@@ -35,7 +35,7 @@ export default function TabsLayout() {
               onPress={() => setMenuVisible(true)}
               style={{ marginLeft: 12 }}
             >
-              <Ionicons name="menu" size={26} color={colors.primary} />
+              <Ionicons name="menu" size={26} color={scheme === "dark" ? "#38BDF8" : "#E74C3C"} />
             </Pressable>
           ),
 
@@ -47,7 +47,7 @@ export default function TabsLayout() {
               <Ionicons
                 name="person-circle-outline"
                 size={30}
-                color={colors.primary}
+                color={scheme === "dark" ? "#38BDF8" : "#E74C3C"}
               />
             </Pressable>
           ),
@@ -57,13 +57,14 @@ export default function TabsLayout() {
           tabBarLabelStyle: { fontSize: 12, marginTop: -6 },
 
           tabBarStyle: {
-            height: 72,
-            paddingBottom: 18,
+            height: 80,
             paddingTop: 6,
+            paddingBottom:40,
             backgroundColor: colors.card,
-            borderTopColor: colors.border,
+            borderTopColor: colors.card,
             borderTopWidth: 0.6,
             elevation: 12,
+            marginBottom: 0,
           },
         }}
       >
@@ -204,7 +205,7 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   fabContainer: {
     position: "absolute",
-    bottom: 110,
+    bottom: 100,
     right: 24,
     zIndex: 20,
   },

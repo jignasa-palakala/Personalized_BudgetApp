@@ -370,7 +370,6 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         content: {
           title: 'Upcoming Transaction',
           body: `${transaction.type === 'expense' ? 'Expense' : 'Income'} of ₹${transaction.amount.toFixed(2)} for ${transaction.description} is due soon.`,
-          data: { transactionId: transaction.id },
         },
         trigger,
       });
@@ -378,6 +377,9 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       console.error('Error scheduling notification:', error);
     }
   };
+
+  // Track sent notifications to prevent duplicates
+  const [sentNotifications, setSentNotifications] = useState<Set<string>>(new Set());
 
   // Savings Goals
   const addSavingsGoal = async (goal: Omit<SavingsGoal, 'id'>) => {
@@ -427,23 +429,10 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               title: 'Goal Reached!',
               body: `Congratulations! You've reached your savings goal for ${goal.name}`,
             },
-            trigger: null,
+            trigger: null, // Immediate notification
           });
         } catch (err) {
-          // Fallback to scheduling if present isn't available in the environment
-          try {
-            const Notifications = await import('expo-notifications');
-            await Notifications.scheduleNotificationAsync({
-              content: {
-                title: 'Goal Reached!',
-                body: `Congratulations! You've reached your savings goal for ${goal.name}`,
-              },
-              trigger: { seconds: 1, type: 'timeInterval' } as any,
-              // IOS specific
-            });
-          } catch (e) {
-            console.error('Failed to notify about savings goal:', e);
-          }
+          console.error('Failed to notify about savings goal:', err);
         }
       }
     }
@@ -462,8 +451,9 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         if (isNaN(nextDate.getTime())) continue;
 
         const daysUntilDue = Math.ceil((nextDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        const notificationKey = `tx_${tx.id}_${nextDate.toDateString()}`;
 
-        if (daysUntilDue <= 1 && daysUntilDue >= 0) {
+        if (daysUntilDue <= 1 && daysUntilDue >= 0 && !sentNotifications.has(notificationKey)) {
           alerts.push(`Upcoming ${tx.type}: ₹${tx.amount.toFixed(2)} for ${tx.description || tx.category} (${daysUntilDue === 0 ? 'today' : 'tomorrow'})`);
 
           if (Platform.OS !== 'web') {
@@ -475,9 +465,10 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                   body: `${tx.type === 'expense' ? 'Expense' : 'Income'} of ₹${tx.amount.toFixed(2)} for ${tx.description || tx.category} is due soon.`,
                   data: { transactionId: tx.id },
                 },
-                trigger: { seconds: 60, type: 'timeInterval' } as any,
+                trigger: null, // Immediate notification
               });
               notificationsSent++;
+              setSentNotifications(prev => new Set(prev).add(notificationKey));
             } catch (e) {
               console.warn('Unable to schedule transaction alert:', e);
             }
@@ -492,7 +483,9 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     for (const category of categories) {
       try {
         const percentage = category.limit > 0 ? (category.spent / category.limit) * 100 : 0;
-        if (percentage >= 90) {
+        const notificationKey = `budget_${category.id}_${Math.floor(percentage / 10) * 10}`; // Group by 10% ranges
+
+        if (percentage >= 90 && !sentNotifications.has(notificationKey)) {
           alerts.push(`${category.name} budget: ${Math.round(percentage)}% used (₹${category.spent.toFixed(2)} / ₹${category.limit.toFixed(2)})`);
           if (percentage >= 100) {
             alerts.push(`⚠️ ${category.name} budget EXCEEDED!`);
@@ -507,9 +500,10 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                   body: `You've spent ${Math.round(percentage)}% of your ${category.name} budget!`,
                   data: { categoryId: category.id },
                 },
-                trigger: { seconds: 60, type: 'timeInterval' } as any,
+                trigger: null, // Immediate notification
               });
               notificationsSent++;
+              setSentNotifications(prev => new Set(prev).add(notificationKey));
             } catch (e) {
               console.warn('Unable to schedule budget alert:', e);
             }
@@ -521,7 +515,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
 
     return { alerts, notificationsSent };
-  }, [categories, recurringTransactions]);
+  }, [categories, recurringTransactions, sentNotifications]);
 
   // Run budget alerts check periodically
   useEffect(() => {

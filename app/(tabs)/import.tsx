@@ -10,7 +10,7 @@ type AppColors = typeof lightColors;
 const createStyles = (colors: AppColors) => StyleSheet.create({
   container: {
     padding: 16,
-    paddingBottom: 40,
+    paddingBottom: 140,
     backgroundColor: colors.background,
   },
   title: {
@@ -68,54 +68,31 @@ export default function ImportHub() {
   };
 
   return (
-    <ScrollView contentContainerStyle={[styles.container, { paddingBottom: 100 }]}>
-      <Text style={styles.title}>Import Hub</Text>
+    <ScrollView contentContainerStyle={[styles.container, { backgroundColor: colors.background }]}>
+      <Text style={styles.title}>Import Transactions</Text>
       
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>File Imports</Text>
+        <Text style={styles.sectionTitle}>File Import</Text>
         <Pressable 
           onPress={() => navigateTo('csv')} 
           style={styles.importOption}
         >
           <Text style={styles.optionText}>CSV Import</Text>
           <Text style={styles.optionDescription}>
-            Import transactions from CSV files
-          </Text>
-        </Pressable>
-
-        <Pressable 
-          onPress={() => navigateTo('bank')} 
-          style={styles.importOption}
-        >
-          <Text style={styles.optionText}>Bank CSV Import</Text>
-          <Text style={styles.optionDescription}>
-            Import bank statement CSVs
+            Import transactions from any CSV file with headers
           </Text>
         </Pressable>
       </View>
 
       <View style={[styles.section, { marginTop: 16 }]}>
-        <Text style={styles.sectionTitle}>Mobile Imports</Text>
+        <Text style={styles.sectionTitle}>Mobile Import</Text>
         <Pressable 
           onPress={() => navigateTo('sms')} 
           style={styles.importOption}
         >
           <Text style={styles.optionText}>SMS Import</Text>
           <Text style={styles.optionDescription}>
-            Import transactions from bank SMS
-          </Text>
-        </Pressable>
-      </View>
-
-      <View style={[styles.section, { marginTop: 16 }]}>
-        <Text style={styles.sectionTitle}>Other</Text>
-        <Pressable 
-          onPress={() => navigateTo('receipts')} 
-          style={styles.importOption}
-        >
-          <Text style={styles.optionText}>Receipts (OCR)</Text>
-          <Text style={styles.optionDescription}>
-            Scan and import from receipts
+            Import transactions from bank SMS messages
           </Text>
         </Pressable>
       </View>

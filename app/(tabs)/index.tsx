@@ -4,14 +4,14 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  Alert,
-  Platform,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View
+    Alert,
+    Platform,
+    SafeAreaView,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View
 } from 'react-native';
 import GoalSettingModal from '../../components/GoalSettingModal';
 import { useBudget } from '../../contexts/BudgetContext';
@@ -24,9 +24,9 @@ import { CURRENCIES, convertAmount } from '@/utils/exchangeRates';
 import { Modal } from 'react-native';
 import { useTransactions } from '../../contexts/TransactionContext';
 import {
-  copyToClipboard,
-  downloadPdf,
-  exportToJson
+    copyToClipboard,
+    downloadPdf,
+    exportToJson
 } from '../../utils/exportUtils';
 
 
@@ -207,7 +207,7 @@ export default function Dashboard() {
           colors={scheme === "dark" ? ["#0EA5E9", "#38BDF8"] : ["#FF6B6B", "#4ECDC4"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={styles.header}
+          style={[styles.header, { paddingTop: 0 }]}
         >
           <View style={styles.headerTopRow}>
             <View style={styles.monthContainer}>
@@ -520,8 +520,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  header: { padding: 20, paddingTop: 50, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
-  monthContainer: { flexDirection: 'row', alignItems: 'center' },
+  header: { padding: 20, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
+  monthContainer: { flexDirection: 'row', alignItems: 'center',paddingTop: 13 },
   monthNavButton: { padding: 10 },
   monthText: { color: '#fff', fontSize: 20, fontWeight: 'bold', marginHorizontal: 20 },
   balanceCard: { margin: 20, padding: 20, borderRadius: 20 },
