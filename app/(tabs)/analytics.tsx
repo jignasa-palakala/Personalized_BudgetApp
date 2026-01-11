@@ -7,6 +7,7 @@ import { useTransactions } from "@/contexts/TransactionContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { generateExpensesPDF } from "@/utils/pdfGenerator";
 import { Ionicons } from "@expo/vector-icons";
+import React, { useMemo } from 'react';
 import { SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 export default function AnalyticsScreen() {
@@ -16,8 +17,23 @@ export default function AnalyticsScreen() {
   const { transactions } = useTransactions();
   const { currency } = useAuth();
 
+  const today = new Date();
+  const currentMonth = today.getMonth();
+  const currentYear = today.getFullYear();
+
+  const currentMonthTransactions = useMemo(() => {
+    return transactions.filter((t) => {
+      try {
+        const d = new Date(t.date);
+        return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
+      } catch {
+        return false;
+      }
+    });
+  }, [transactions]);
+
   const handleDownloadPDF = async () => {
-    await generateExpensesPDF(transactions, currency);
+    await generateExpensesPDF(currentMonthTransactions, currency);
   };
 
   return (
@@ -40,9 +56,9 @@ export default function AnalyticsScreen() {
         </View>
 
 
-        <AnalyticsSummary transactions={transactions} />
+        <AnalyticsSummary transactions={currentMonthTransactions} currency={currency} />
 
-        <CategoryPieChart transactions={transactions} />
+        <CategoryPieChart transactions={currentMonthTransactions} />
 
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Monthly Trends</Text>
         <AnalyticsChart />

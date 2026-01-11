@@ -5,27 +5,30 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import {
-    Alert,
-    Modal,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View
+  Alert,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View
 } from 'react-native';
 
+import { useRouter } from 'expo-router';
+
 export default function BudgetCategories() {
+  const router = useRouter();
   const scheme = useColorScheme();
   const colors = scheme === 'dark' ? darkColors : lightColors;
   const { categories, addCategory, updateCategory, deleteCategory, syncCategorySpent } = useBudget();
   const { transactions } = useTransactions();
-  
+
   // Sync category spent amounts when transactions change
   useEffect(() => {
     syncCategorySpent(transactions);
   }, [transactions, syncCategorySpent]);
-  
+
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [editingCategory, setEditingCategory] = useState<string | null>(null);
   const [formData, setFormData] = useState({
@@ -82,8 +85,8 @@ export default function BudgetCategories() {
       'Are you sure you want to delete this category?',
       [
         { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Delete', 
+        {
+          text: 'Delete',
           style: 'destructive',
           onPress: () => {
             deleteCategory(id);
@@ -91,7 +94,7 @@ export default function BudgetCategories() {
               resetForm();
               setIsModalVisible(false);
             }
-          } 
+          }
         },
       ]
     );
@@ -128,6 +131,13 @@ export default function BudgetCategories() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={{ marginBottom: 12, width: 40 }}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Ionicons name="arrow-back" size={24} color={colors.text} />
+        </TouchableOpacity>
         <Text style={[styles.title, { color: colors.text }]}>Budget Categories</Text>
         <Text style={[styles.subtitle, { color: colors.text + '80' }]}>
           {categories.length} categories
@@ -136,9 +146,9 @@ export default function BudgetCategories() {
 
       <ScrollView style={styles.categoriesList}>
         {categories.map((category) => (
-          <View 
-            key={category.id} 
-            style={[styles.categoryCard, { 
+          <View
+            key={category.id}
+            style={[styles.categoryCard, {
               backgroundColor: colors.card,
               borderLeftColor: category.color || colors.primary,
               borderLeftWidth: 4,
@@ -146,10 +156,10 @@ export default function BudgetCategories() {
           >
             <View style={styles.categoryInfo}>
               <View style={[styles.categoryIcon, { backgroundColor: category.color + '20' }]}>
-                <Ionicons 
-                  name={category.icon as any} 
-                  size={20} 
-                  color={category.color || colors.primary} 
+                <Ionicons
+                  name={category.icon as any}
+                  size={20}
+                  color={category.color || colors.primary}
                 />
               </View>
               <View>
@@ -163,26 +173,26 @@ export default function BudgetCategories() {
                   Spent: ₹{category.spent?.toFixed(2) || '0.00'} ({Math.min(100, Math.round((category.spent / category.limit) * 100))}%)
                 </Text>
                 <View style={styles.progressBar}>
-                  <View 
+                  <View
                     style={[
-                      styles.progressFill, 
-                      { 
+                      styles.progressFill,
+                      {
                         width: `${Math.min(100, (category.spent / category.limit) * 100)}%`,
                         backgroundColor: category.spent > category.limit ? '#F44336' : category.color || colors.primary,
                       }
-                    ]} 
+                    ]}
                   />
                 </View>
               </View>
             </View>
             <View style={styles.categoryActions}>
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={[styles.actionButton, { backgroundColor: colors.primary + '20' }]}
                 onPress={() => handleEdit(category)}
               >
                 <Ionicons name="pencil" size={18} color={colors.primary} />
               </TouchableOpacity>
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={[styles.actionButton, { backgroundColor: '#F4433620' }]}
                 onPress={() => handleDelete(category.id)}
               >
@@ -193,7 +203,7 @@ export default function BudgetCategories() {
         ))}
       </ScrollView>
 
-      <TouchableOpacity 
+      <TouchableOpacity
         style={[styles.addButton, { backgroundColor: colors.primary }]}
         onPress={() => {
           resetForm();
@@ -219,7 +229,7 @@ export default function BudgetCategories() {
             <Text style={[styles.modalTitle, { color: colors.text }]}>
               {editingCategory ? 'Edit Category' : 'Add New Category'}
             </Text>
-            
+
             <Text style={[styles.label, { color: colors.text }]}>Category Name</Text>
             <TextInput
               style={[styles.input, { backgroundColor: colors.background, color: colors.text }]}
@@ -245,7 +255,7 @@ export default function BudgetCategories() {
                 <TouchableOpacity
                   key={color}
                   style={[
-                    styles.colorOption, 
+                    styles.colorOption,
                     { backgroundColor: color },
                     formData.color === color && styles.selectedColor
                   ]}
@@ -259,8 +269,8 @@ export default function BudgetCategories() {
             </View>
 
             <Text style={[styles.label, { color: colors.text }]}>Icon</Text>
-            <ScrollView 
-              horizontal 
+            <ScrollView
+              horizontal
               showsHorizontalScrollIndicator={false}
               style={styles.iconOptions}
             >
@@ -273,17 +283,17 @@ export default function BudgetCategories() {
                   ]}
                   onPress={() => handleInputChange('icon', icon)}
                 >
-                  <Ionicons 
-                    name={icon as any} 
-                    size={24} 
-                    color={formData.icon === icon ? formData.color : colors.text + '80'} 
+                  <Ionicons
+                    name={icon as any}
+                    size={24}
+                    color={formData.icon === icon ? formData.color : colors.text + '80'}
                   />
                 </TouchableOpacity>
               ))}
             </ScrollView>
 
             <View style={styles.modalButtons}>
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={[styles.modalButton, { borderColor: colors.border }]}
                 onPress={() => {
                   setIsModalVisible(false);
@@ -294,7 +304,7 @@ export default function BudgetCategories() {
                   Cancel
                 </Text>
               </TouchableOpacity>
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={[styles.modalButton, { backgroundColor: colors.primary }]}
                 onPress={handleSubmit}
               >

@@ -13,6 +13,14 @@ export default function SavingsPage() {
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [form, setForm] = useState({ name: '', targetAmount: '', targetDate: '', category: '' });
 
+  // State for Add Funds Modal
+  const [addFundsModal, setAddFundsModal] = useState<{ visible: boolean; goalId: string | null; goalName: string }>({
+    visible: false,
+    goalId: null,
+    goalName: ''
+  });
+  const [addAmount, setAddAmount] = useState('');
+
   // Get available categories (budget categories + default ones)
   const availableCategories = useMemo(() => {
     const budgetCatNames = categories.map(c => c.name.toLowerCase());
@@ -28,8 +36,22 @@ export default function SavingsPage() {
     setIsAdding(false);
   };
 
+  const handleConfirmAddFunds = async () => {
+    if (!addFundsModal.goalId || !addAmount) return;
+
+    const numAmount = parseFloat(addAmount);
+    if (isNaN(numAmount) || numAmount <= 0) {
+      Alert.alert("Invalid Amount", "Please enter a valid positive number.");
+      return;
+    }
+
+    await addToSavings(addFundsModal.goalId, numAmount);
+    setAddFundsModal({ visible: false, goalId: null, goalName: '' });
+    setAddAmount('');
+  };
+
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}> 
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={{ padding: 16 }}>
         <Text style={[styles.title, { color: colors.text }]}>Savings Goals</Text>
 
@@ -39,37 +61,37 @@ export default function SavingsPage() {
         </TouchableOpacity>
 
         {isAdding && (
-          <View style={[styles.form, { backgroundColor: colors.card }] }>
+          <View style={[styles.form, { backgroundColor: colors.card }]}>
             <Text style={[styles.label, { color: colors.text }]}>Goal Name</Text>
-            <TextInput 
-              placeholder="e.g., Vacation, Emergency Fund" 
-              placeholderTextColor={colors.text + '80'} 
-              value={form.name} 
-              onChangeText={t => setForm(s => ({...s, name: t}))} 
-              style={[styles.input, { color: colors.text }]} 
+            <TextInput
+              placeholder="e.g., Vacation, Emergency Fund"
+              placeholderTextColor={colors.text + '80'}
+              value={form.name}
+              onChangeText={t => setForm(s => ({ ...s, name: t }))}
+              style={[styles.input, { color: colors.text }]}
             />
-            
+
             <Text style={[styles.label, { color: colors.text }]}>Target Amount (₹)</Text>
-            <TextInput 
-              placeholder="10000" 
-              keyboardType="numeric" 
-              placeholderTextColor={colors.text + '80'} 
-              value={form.targetAmount} 
-              onChangeText={t => setForm(s => ({...s, targetAmount: t}))} 
-              style={[styles.input, { color: colors.text }]} 
+            <TextInput
+              placeholder="10000"
+              keyboardType="numeric"
+              placeholderTextColor={colors.text + '80'}
+              value={form.targetAmount}
+              onChangeText={t => setForm(s => ({ ...s, targetAmount: t }))}
+              style={[styles.input, { color: colors.text }]}
             />
-            
+
             <Text style={[styles.label, { color: colors.text }]}>Target Date (optional)</Text>
-            <TextInput 
-              placeholder="YYYY-MM-DD" 
-              placeholderTextColor={colors.text + '80'} 
-              value={form.targetDate} 
-              onChangeText={t => setForm(s => ({...s, targetDate: t}))} 
-              style={[styles.input, { color: colors.text }]} 
+            <TextInput
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={colors.text + '80'}
+              value={form.targetDate}
+              onChangeText={t => setForm(s => ({ ...s, targetDate: t }))}
+              style={[styles.input, { color: colors.text }]}
             />
-            
+
             <Text style={[styles.label, { color: colors.text }]}>Category (optional)</Text>
-            <TouchableOpacity 
+            <TouchableOpacity
               onPress={() => setShowCategoryModal(true)}
               style={[styles.input, { backgroundColor: colors.background, justifyContent: 'center' }]}
             >
@@ -77,7 +99,7 @@ export default function SavingsPage() {
                 {form.category || 'Select Category'}
               </Text>
             </TouchableOpacity>
-            
+
             <TouchableOpacity style={[styles.saveButton, { backgroundColor: colors.primary }]} onPress={handleAdd}>
               <Text style={{ color: '#fff', fontWeight: '600' }}>Save Goal</Text>
             </TouchableOpacity>
@@ -100,7 +122,7 @@ export default function SavingsPage() {
                     key={cat}
                     style={[styles.modalItem, { backgroundColor: form.category === cat ? colors.primary + '20' : 'transparent' }]}
                     onPress={() => {
-                      setForm(s => ({...s, category: cat}));
+                      setForm(s => ({ ...s, category: cat }));
                       setShowCategoryModal(false);
                     }}
                   >
@@ -110,12 +132,56 @@ export default function SavingsPage() {
                   </TouchableOpacity>
                 ))}
               </ScrollView>
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={[styles.modalCloseButton, { backgroundColor: colors.primary }]}
                 onPress={() => setShowCategoryModal(false)}
               >
                 <Text style={{ color: '#fff', fontWeight: '600' }}>Close</Text>
               </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+
+        {/* Add Funds Modal */}
+        <Modal
+          visible={addFundsModal.visible}
+          animationType="fade"
+          transparent={true}
+          onRequestClose={() => setAddFundsModal({ visible: false, goalId: null, goalName: '' })}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalContent, { backgroundColor: colors.card, width: '90%' }]}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Add to "{addFundsModal.goalName}"</Text>
+
+              <Text style={[styles.label, { color: colors.text }]}>Amount to Add (₹)</Text>
+              <TextInput
+                placeholder="e.g. 500"
+                keyboardType="numeric"
+                placeholderTextColor={colors.text + '80'}
+                value={addAmount}
+                onChangeText={setAddAmount}
+                autoFocus
+                style={[styles.input, { color: colors.text, marginBottom: 20 }]}
+              />
+
+              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 12 }}>
+                <TouchableOpacity
+                  style={[styles.modalButton, { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }]}
+                  onPress={() => {
+                    setAddFundsModal({ visible: false, goalId: null, goalName: '' });
+                    setAddAmount('');
+                  }}
+                >
+                  <Text style={{ color: colors.text }}>Cancel</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.modalButton, { backgroundColor: colors.primary }]}
+                  onPress={handleConfirmAddFunds}
+                >
+                  <Text style={{ color: '#fff', fontWeight: '600' }}>Add Funds</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
         </Modal>
@@ -129,7 +195,7 @@ export default function SavingsPage() {
             const progress = (g.currentAmount / g.targetAmount) * 100;
             const isComplete = g.currentAmount >= g.targetAmount;
             return (
-              <View key={g.id} style={[styles.card, { backgroundColor: colors.card }] }>
+              <View key={g.id} style={[styles.card, { backgroundColor: colors.card }]}>
                 <View style={{ flex: 1 }}>
                   <View style={styles.goalHeader}>
                     <Text style={[styles.cardTitle, { color: colors.text }]}>{g.name}</Text>
@@ -170,28 +236,11 @@ export default function SavingsPage() {
                 </View>
 
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     onPress={() => {
-                      Alert.prompt(
-                        'Add to Savings',
-                        `How much would you like to add to "${g.name}"?`,
-                        [
-                          { text: 'Cancel', style: 'cancel' },
-                          {
-                            text: 'Add',
-                            onPress: (amount: string | undefined) => {
-                              const numAmount = parseFloat(amount || '0');
-                              if (!isNaN(numAmount) && numAmount > 0) {
-                                addToSavings(g.id, numAmount);
-                              }
-                            },
-                          },
-                        ],
-                        'plain-text',
-                        '',
-                        'numeric'
-                      );
-                    }} 
+                      setAddAmount('');
+                      setAddFundsModal({ visible: true, goalId: g.id, goalName: g.name });
+                    }}
                     style={styles.addButton}
                   >
                     <Ionicons name="add" size={20} color={colors.primary} />
@@ -212,10 +261,10 @@ export default function SavingsPage() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   title: { fontSize: 22, fontWeight: '700', marginBottom: 12 },
-  addButton: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    padding: 12, 
+  addButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
     borderRadius: 10,
     marginRight: 8,
   },
@@ -224,11 +273,11 @@ const styles = StyleSheet.create({
   label: { fontSize: 14, fontWeight: '600', marginBottom: 6, marginTop: 8 },
   input: { borderWidth: 1, borderColor: '#e5e7eb', padding: 12, borderRadius: 8, marginBottom: 8, minHeight: 44 },
   saveButton: { padding: 14, borderRadius: 8, alignItems: 'center', marginTop: 8 },
-  card: { 
-    flexDirection: 'row', 
-    alignItems: 'flex-start', 
-    padding: 16, 
-    borderRadius: 12, 
+  card: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    padding: 16,
+    borderRadius: 12,
     marginBottom: 12,
   },
   goalHeader: {
@@ -273,13 +322,14 @@ const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   modalContent: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 20,
-    maxHeight: '80%',
+    borderRadius: 16,
+    padding: 24,
+    width: '85%',
+    maxWidth: 400,
   },
   modalTitle: {
     fontSize: 20,
@@ -300,4 +350,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 12,
   },
+  modalButton: {
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+  }
 });

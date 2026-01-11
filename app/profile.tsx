@@ -2,11 +2,12 @@ import { darkColors, lightColors } from "@/constants/colors";
 import { useAuth } from "@/contexts/AuthContext";
 import { auth } from "@/firebase";
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { convertAllUserData } from "@/utils/currencyConverter";
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from "expo-router";
 import { signOut } from "firebase/auth";
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 export default function ProfileScreen() {
   const scheme = useColorScheme();
@@ -15,6 +16,7 @@ export default function ProfileScreen() {
   const { user, userProfile, updateProfile, currency } = useAuth();
 
   const [showCurrencyModal, setShowCurrencyModal] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   // Available currencies
   const currencies = [
@@ -26,6 +28,50 @@ export default function ProfileScreen() {
   ];
 
   const handleCurrencySelect = async (newCurrency: string) => {
+    if (newCurrency === currency) {
+      setShowCurrencyModal(false);
+      return;
+    }
+
+    Alert.alert(
+      "Change Currency",
+      `Do you want to convert all your existing amounts from ${currency} to ${newCurrency}?`,
+      [
+        {
+          text: "Cancel",
+          style: "cancel"
+        },
+        {
+          text: "Just Change Symbol",
+          onPress: async () => {
+            updateCurrencyOnly(newCurrency);
+          }
+        },
+        {
+          text: "Convert Everything",
+          style: "destructive", // Emphasize this action
+          onPress: async () => {
+            try {
+              setLoading(true);
+              setShowCurrencyModal(false);
+              if (user?.uid) {
+                await convertAllUserData(user.uid, currency, newCurrency);
+              }
+              await updateProfile({ currency: newCurrency });
+              Alert.alert("Success", "All your data has been converted to " + newCurrency);
+            } catch (error) {
+              Alert.alert("Error", "Failed to convert data. Please try again.");
+              console.error(error);
+            } finally {
+              setLoading(false);
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const updateCurrencyOnly = async (newCurrency: string) => {
     try {
       await updateProfile({ currency: newCurrency });
       setShowCurrencyModal(false);
@@ -142,6 +188,16 @@ export default function ProfileScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Loading Overlay */}
+      {loading && (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', zIndex: 1000 }]}>
+          <View style={{ padding: 20, backgroundColor: colors.card, borderRadius: 12, alignItems: 'center' }}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={{ color: colors.text, marginTop: 10 }}>Converting Data...</Text>
+          </View>
+        </View>
+      )}
 
     </View>
   );

@@ -1,8 +1,9 @@
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect } from "react";
-import { View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 
+import DataSyncBridge from "@/components/DataSyncBridge";
 import RecurringTransactionProcessor from "@/components/RecurringTransactionProcessor";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { BudgetProvider } from '@/contexts/BudgetContext';
@@ -26,9 +27,20 @@ function RootLayoutNav() {
       router.replace('/login');
     } else if (user && isAuthRoute) {
       // Redirect to the tabs if logged in and on an auth route
-      router.replace('/(tabs)');
+      // EXCEPTION: Don't redirect if we are on signup (let signup handle its own flow)
+      if (segments[0] !== 'signup') {
+        router.replace('/(tabs)');
+      }
     }
   }, [user, loading, segments]);
+
+  if (loading) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator size="large" color="#0EA5E9" />
+      </View>
+    );
+  }
 
   return (
     <View style={{ flex: 1 }}>
@@ -62,6 +74,7 @@ export default function RootLayout() {
           <CategoryGoalsProvider>
             <BudgetProvider>
               <RecurringTransactionProcessor />
+              <DataSyncBridge />
               <RootLayoutNav />
             </BudgetProvider>
           </CategoryGoalsProvider>

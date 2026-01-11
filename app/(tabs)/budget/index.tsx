@@ -1,4 +1,5 @@
 import { darkColors, lightColors } from '@/constants/colors';
+import { useAuth } from '@/contexts/AuthContext';
 import { useBudget } from '@/contexts/BudgetContext';
 import { useTransactions } from '@/contexts/TransactionContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -51,6 +52,7 @@ export default function BudgetScreen() {
   const router = useRouter();
   const { transactions } = useTransactions();
   const { categories, savingsGoals, recurringTransactions } = useBudget();
+  const { currency } = useAuth();
 
   // Calculate quick stats
   const quickStats = useMemo(() => {
@@ -158,14 +160,14 @@ export default function BudgetScreen() {
             <View style={[styles.statCard, { backgroundColor: colors.primary + '10' }]}>
               <Ionicons name="calendar-outline" size={20} color={colors.primary} style={{ marginBottom: 4 }} />
               <Text style={[styles.statValue, { color: colors.primary }]}>
-                ₹{quickStats.thisMonthExpenses.toFixed(0)}
+                {currency}{quickStats.thisMonthExpenses.toFixed(0)}
               </Text>
               <Text style={[styles.statLabel, { color: colors.text + '80' }]}>This Month</Text>
             </View>
             <View style={[styles.statCard, { backgroundColor: '#4CAF5010' }]}>
               <Ionicons name="wallet-outline" size={20} color="#4CAF50" style={{ marginBottom: 4 }} />
               <Text style={[styles.statValue, { color: '#4CAF50' }]}>
-                ₹{quickStats.totalSaved.toFixed(0)}
+                {currency}{quickStats.totalSaved.toFixed(0)}
               </Text>
               <Text style={[styles.statLabel, { color: colors.text + '80' }]}>Saved</Text>
             </View>
@@ -175,7 +177,7 @@ export default function BudgetScreen() {
             <View style={[styles.statCard, { backgroundColor: '#FF980010' }]}>
               <Ionicons name="pricetag-outline" size={20} color="#FF9800" style={{ marginBottom: 4 }} />
               <Text style={[styles.statValue, { color: '#FF9800' }]}>
-                ₹{quickStats.totalSpent.toFixed(0)}
+                {currency}{quickStats.totalSpent.toFixed(0)}
               </Text>
               <Text style={[styles.statLabel, { color: colors.text + '80' }]}>Spent</Text>
             </View>
@@ -193,7 +195,7 @@ export default function BudgetScreen() {
               <View style={styles.budgetProgressHeader}>
                 <Text style={[styles.budgetProgressLabel, { color: colors.text }]}>Budget Progress</Text>
                 <Text style={[styles.budgetProgressAmount, { color: colors.text + '80' }]}>
-                  ₹{quickStats.remainingBudget.toFixed(0)} remaining
+                  {currency}{quickStats.remainingBudget.toFixed(0)} remaining
                 </Text>
               </View>
               <View style={[styles.progressBar, { backgroundColor: colors.text + '20' }]}>

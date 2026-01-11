@@ -4,14 +4,15 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-    Alert,
-    Platform,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View
+  ActivityIndicator,
+  Alert,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View
 } from 'react-native';
 import GoalSettingModal from '../../components/GoalSettingModal';
 import { useBudget } from '../../contexts/BudgetContext';
@@ -20,13 +21,14 @@ import { useCategoryGoals } from '../../contexts/CategoryGoalsContext';
 import { darkColors, lightColors } from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { CURRENCIES, convertAmount } from '@/utils/exchangeRates';
+import { convertAllUserData } from '@/utils/currencyConverter';
+import { CURRENCIES } from '@/utils/exchangeRates';
 import { Modal } from 'react-native';
 import { useTransactions } from '../../contexts/TransactionContext';
 import {
-    copyToClipboard,
-    downloadPdf,
-    exportToJson
+  copyToClipboard,
+  downloadPdf,
+  exportToJson
 } from '../../utils/exportUtils';
 
 
@@ -36,17 +38,65 @@ import { DEFAULT_CATEGORY_CONFIG } from '@/constants/categories';
 export default function Dashboard() {
   const router = useRouter();
   const { transactions, refreshTransactions } = useTransactions();
-  const { categories, savingsGoals, recurringTransactions } = useBudget();
+  const { categories, savingsGoals, recurringTransactions, addCategory, updateCategory } = useBudget();
   const { goals, setGoal, getGoal } = useCategoryGoals();
-  const { currency } = useAuth();
+  const { currency, user, updateProfile } = useAuth();
 
   // Dashboard Converter State
-  const [displayCurrency, setDisplayCurrency] = useState<string | null>(null);
   const [showConverter, setShowConverter] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [isGoalModalVisible, setIsGoalModalVisible] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const currentCurrency = displayCurrency || currency;
+  // Global Currency Switch Handler (Reflecting Profile Page Logic)
+  const handleCurrencySelect = async (newCurrency: string) => {
+    if (newCurrency === currency) {
+      setShowConverter(false);
+      return;
+    }
+
+    Alert.alert(
+      "Change Currency",
+      `Do you want to convert all your existing amounts from ${currency} to ${newCurrency}?`,
+      [
+        {
+          text: "Cancel",
+          style: "cancel"
+        },
+        {
+          text: "Just Change Symbol",
+          onPress: async () => {
+            try {
+              await updateProfile({ currency: newCurrency });
+              setShowConverter(false);
+            } catch (error) {
+              Alert.alert("Error", "Failed to update currency symbol.");
+            }
+          }
+        },
+        {
+          text: "Convert Everything",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              setLoading(true);
+              setShowConverter(false);
+              if (user?.uid) {
+                await convertAllUserData(user.uid, currency, newCurrency);
+              }
+              await updateProfile({ currency: newCurrency });
+              Alert.alert("Success", "All your data has been converted to " + newCurrency);
+            } catch (error) {
+              Alert.alert("Error", "Failed to convert data. Please try again.");
+              console.error(error);
+            } finally {
+              setLoading(false);
+            }
+          }
+        }
+      ]
+    );
+  };
 
   const scheme = useColorScheme();
   const colors = scheme === "dark" ? darkColors : lightColors;
@@ -91,17 +141,11 @@ export default function Dashboard() {
     );
   }, [currentMonthTransactions]);
 
-  const rawBalance = income - expenses;
-
-  // Convert amounts if display currency is different
-  const convert = (amt: number) => {
-    if (!displayCurrency || displayCurrency === currency) return amt;
-    return convertAmount(amt, currency, displayCurrency);
-  };
-
-  const balance = convert(rawBalance);
-  const displayIncome = convert(income);
-  const displayExpenses = convert(expenses);
+  const balance = income - expenses;
+  // Use raw values since global currency change will update the data itself
+  const displayIncome = income;
+  const displayExpenses = expenses;
+  const currentCurrency = currency;
 
   const goPrevMonth = () => {
     if (month === 0) {
@@ -449,7 +493,25 @@ export default function Dashboard() {
         onClose={() => setIsGoalModalVisible(false)}
         onSave={(amount) => {
           if (selectedCategory) {
+            // Keep the goal context updated
             setGoal(selectedCategory, amount);
+
+            // Also update the budget limit to match
+            const existingCat = categories.find(c => c.name.toLowerCase() === selectedCategory.toLowerCase());
+
+            if (existingCat) {
+              updateCategory(existingCat.id, { limit: amount });
+            } else {
+              // If category doesn't exist in budget yet (e.g. default one), create it
+              // We can get defaults from the merged config logic or DEFAULT_CATEGORY_CONFIG
+              const defaultConfig = DEFAULT_CATEGORY_CONFIG[selectedCategory.toLowerCase()];
+              addCategory({
+                name: selectedCategory.charAt(0).toUpperCase() + selectedCategory.slice(1),
+                limit: amount,
+                color: defaultConfig?.color || '#4CAF50',
+                icon: defaultConfig?.icon || 'pricetag',
+              });
+            }
           }
         }}
       />
@@ -464,20 +526,8 @@ export default function Dashboard() {
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
           <View style={{ width: '80%', backgroundColor: colors.card, borderRadius: 20, padding: 20 }}>
             <Text style={{ fontSize: 20, fontWeight: 'bold', color: colors.text, marginBottom: 20 }}>
-              Convert Currency (Estimate)
+              Select Currency
             </Text>
-
-            <TouchableOpacity
-              style={{
-                padding: 15,
-                borderBottomWidth: 1,
-                borderColor: colors.border,
-                backgroundColor: !displayCurrency ? colors.primary + '20' : 'transparent'
-              }}
-              onPress={() => { setDisplayCurrency(null); setShowConverter(false); }}
-            >
-              <Text style={{ fontSize: 16, color: colors.text }}>Original ({currency})</Text>
-            </TouchableOpacity>
 
             {CURRENCIES.map((c) => (
               <TouchableOpacity
@@ -486,9 +536,9 @@ export default function Dashboard() {
                   padding: 15,
                   borderBottomWidth: 1,
                   borderColor: colors.border,
-                  backgroundColor: displayCurrency === c.value ? colors.primary + '20' : 'transparent'
+                  backgroundColor: currency === c.value ? colors.primary + '20' : 'transparent'
                 }}
-                onPress={() => { setDisplayCurrency(c.value); setShowConverter(false); }}
+                onPress={() => handleCurrencySelect(c.value)}
               >
                 <Text style={{ fontSize: 16, color: colors.text }}>{c.label}</Text>
               </TouchableOpacity>
@@ -500,6 +550,14 @@ export default function Dashboard() {
             >
               <Text style={{ color: colors.primary, fontWeight: 'bold' }}>Cancel</Text>
             </TouchableOpacity>
+
+            {/* Loading Indicator */}
+            {loading && (
+              <View style={{ marginTop: 10, alignItems: 'center' }}>
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text style={{ color: colors.text, fontSize: 12 }}>Converting...</Text>
+              </View>
+            )}
           </View>
         </View>
       </Modal>
@@ -521,7 +579,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   header: { padding: 20, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
-  monthContainer: { flexDirection: 'row', alignItems: 'center',paddingTop: 13 },
+  monthContainer: { flexDirection: 'row', alignItems: 'center', paddingTop: 13 },
   monthNavButton: { padding: 10 },
   monthText: { color: '#fff', fontSize: 20, fontWeight: 'bold', marginHorizontal: 20 },
   balanceCard: { margin: 20, padding: 20, borderRadius: 20 },

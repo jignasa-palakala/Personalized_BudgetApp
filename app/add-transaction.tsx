@@ -4,16 +4,16 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-    Animated,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  Animated,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
 import { darkColors, lightColors } from "@/constants/colors";
@@ -88,7 +88,7 @@ export default function AddTransaction() {
 
   const [amount, setAmount] = useState("");
   const [type, setType] = useState<"expense" | "income" | "transfer">("expense");
-  const [category, setCategory] = useState(categories[0] || "food");
+  const [category, setCategory] = useState("others");
   const [account, setAccount] = useState("cash");
   const [note, setNote] = useState("");
   const [date, setDate] = useState(new Date());

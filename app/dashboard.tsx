@@ -2,12 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
-    Alert,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { darkColors, lightColors } from '../constants/colors';
 import { useBudget } from '../contexts/BudgetContext';
@@ -24,7 +24,7 @@ const DEFAULT_CATEGORY_CONFIG: Record<
   // Income Categories (these don't come from budget context)
   salary: { budget: 0, icon: 'wallet', color: '#10B981', isIncome: true },
   other: { budget: 0, icon: 'cash', color: '#10B981', isIncome: true },
-  
+
   // Legacy fallback categories (if user hasn't created budget categories yet)
   food: { budget: 2000, icon: 'restaurant', color: '#F6C453', isIncome: false },
   groceries: { budget: 800, icon: 'basket', color: '#FDE68A', isIncome: false },
@@ -72,14 +72,14 @@ export default function Dashboard() {
 
   // Debug log transactions
   console.log('All transactions:', transactions);
-  
+
   // Compute monthly statistics (income, expense, and per-category totals)
   const { income, expense, categoryTotals } = computeMonthlyStats(transactions, month, year);
-  
+
   // Create merged category config: budget categories + default income categories
   const mergedCategoryConfig = useMemo(() => {
     const config: typeof DEFAULT_CATEGORY_CONFIG = { ...DEFAULT_CATEGORY_CONFIG };
-    
+
     // Add budget categories to config
     categories.forEach(cat => {
       config[cat.name.toLowerCase()] = {
@@ -89,7 +89,7 @@ export default function Dashboard() {
         isIncome: false,
       };
     });
-    
+
     return config;
   }, [categories]);
 
@@ -131,8 +131,8 @@ export default function Dashboard() {
 
   return (
     <View style={styles.root}>
-      <ScrollView 
-        style={styles.scrollView} 
+      <ScrollView
+        style={styles.scrollView}
         contentContainerStyle={[styles.scrollViewContent, { paddingBottom: 100 }]}
         showsVerticalScrollIndicator={true}
       >
@@ -185,16 +185,18 @@ export default function Dashboard() {
                           // Offer Undo option (will read backup from AsyncStorage)
                           Alert.alert('Deletion complete', `Deleted ${deletedCount} transactions (₹${totalAmount.toFixed(2)}). Backup stored in local storage key: ${backupKey}`, [
                             { text: 'OK' },
-                            { text: 'Undo', onPress: async () => {
-                              try {
-                                await undoLastDeletion();
-                                await refreshTransactions();
-                                Alert.alert('Undo complete', 'Deleted transactions have been restored');
-                              } catch (err) {
-                                console.error('Undo failed', err);
-                                Alert.alert('Undo failed', String(err));
+                            {
+                              text: 'Undo', onPress: async () => {
+                                try {
+                                  await undoLastDeletion();
+                                  await refreshTransactions();
+                                  Alert.alert('Undo complete', 'Deleted transactions have been restored');
+                                } catch (err) {
+                                  console.error('Undo failed', err);
+                                  Alert.alert('Undo failed', String(err));
+                                }
                               }
-                            } }
+                            }
                           ]);
 
                           // refresh the list to reflect deletions
@@ -329,6 +331,8 @@ export default function Dashboard() {
               return null;
             }
 
+            const isExceeded = meta.budget > 0 && spent > meta.budget;
+
             return (
               <View key={cat} style={styles.expenseRow}>
                 <View style={[styles.iconCircle, { backgroundColor: meta.color }]}>
@@ -339,11 +343,19 @@ export default function Dashboard() {
                   <Text style={styles.catName}>
                     {cat.charAt(0).toUpperCase() + cat.slice(1)}
                   </Text>
+                  {isExceeded && (
+                    <Text style={{ fontSize: 10, color: '#EF4444', fontWeight: 'bold' }}>
+                      Budget Exceeded
+                    </Text>
+                  )}
                   <View style={styles.catBarBg}>
                     <View
                       style={[
                         styles.catBarFill,
-                        { width: `${Math.min(pct * 100, 100)}%` },
+                        {
+                          width: `${Math.min(pct * 100, 100)}%`,
+                          backgroundColor: meta.color
+                        },
                       ]}
                     />
                   </View>
@@ -359,7 +371,7 @@ export default function Dashboard() {
           <Text style={[styles.sectionHeader, { color: '#10B981', fontSize: 18, marginBottom: 12 }]}>
             Income
           </Text>
-          
+
           {/* Salary Card */}
           <View style={[styles.incomeCard, { borderLeftColor: '#10B981' }]}>
             <View style={[styles.iconCircle, { backgroundColor: '#10B981' }]}>
@@ -372,7 +384,7 @@ export default function Dashboard() {
               {categoryTotals['salary'] ? `+₹${categoryTotals['salary'].toLocaleString('en-IN')}` : '₹0'}
             </Text>
           </View>
-          
+
           {/* Other Income Card */}
           <View style={[styles.incomeCard, { borderLeftColor: '#34D399', marginTop: 8 }]}>
             <View style={[styles.iconCircle, { backgroundColor: '#34D399' }]}>
@@ -435,18 +447,29 @@ export default function Dashboard() {
         {/* Budget Alerts */}
         {budgetAlerts.length > 0 && (
           <View style={{ marginTop: 24, marginBottom: 24 }}>
-            <Text style={[styles.sectionHeader, { color: '#EF4444' }]}>⚠️ Budget Alerts</Text>
+            <Text style={styles.sectionHeader}>⚠️ Budget Exceeded</Text>
             {budgetAlerts.map(cat => {
               const percentage = (cat.spent / cat.limit) * 100;
               return (
-                <View key={cat.id} style={[styles.expenseRow, { borderLeftWidth: 4, borderLeftColor: '#EF4444' }]}>
+                <View key={cat.id} style={styles.expenseRow}>
+                  <View style={[styles.iconCircle, { backgroundColor: cat.color || '#EF4444' }]}>
+                    <Ionicons name={cat.icon as any || 'alert-circle'} size={16} color="#fff" />
+                  </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.catName, { color: '#991B1B' }]}>
-                      {cat.name} - {percentage.toFixed(0)}% used
+                    <Text style={styles.catName}>
+                      {cat.name}
                     </Text>
-                    <Text style={{ fontSize: 12, color: '#991B1B', marginTop: 4 }}>
-                      ₹{cat.spent.toFixed(0)} / ₹{cat.limit.toFixed(0)}
+                    <Text style={{ fontSize: 12, color: '#6B7280', marginTop: 4 }}>
+                      {percentage.toFixed(0)}% used • ₹{cat.spent.toFixed(0)} / ₹{cat.limit.toFixed(0)}
                     </Text>
+                    <View style={styles.catBarBg}>
+                      <View
+                        style={[
+                          styles.catBarFill,
+                          { width: '100%', backgroundColor: cat.color || '#EF4444' },
+                        ]}
+                      />
+                    </View>
                   </View>
                 </View>
               );
@@ -486,8 +509,8 @@ export default function Dashboard() {
 /* ================= STYLES ================= */
 
 const styles = StyleSheet.create({
-  root: { 
-    flex: 1, 
+  root: {
+    flex: 1,
     backgroundColor: '#9BABB8',
     position: 'relative',
   },
@@ -499,7 +522,7 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 24, // Extra padding at the bottom
   },
-  container: { 
+  container: {
     flex: 1,
   },
 

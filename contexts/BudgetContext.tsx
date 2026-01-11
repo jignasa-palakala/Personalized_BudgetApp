@@ -1,6 +1,14 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-// Import notifications dynamically where needed to avoid side-effects during module import
 import { DEFAULT_CATEGORY_CONFIG } from '@/constants/categories';
+import { useAuth } from '@/contexts/AuthContext';
+import { db } from '@/firebase';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  setDoc,
+  writeBatch
+} from 'firebase/firestore';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 
@@ -11,7 +19,7 @@ type Transaction = {
   amount: number;
   category: string;
   account: string;
-  date: number;
+  date: number; // timestamp
   note?: string;
 };
 
@@ -49,7 +57,7 @@ type RecurringTransaction = {
   category: string;
   description: string;
   frequency: 'daily' | 'weekly' | 'monthly';
-  nextDate: string;
+  nextDate: string; // YYYY-MM-DD
   endDate?: string;
 };
 
@@ -90,19 +98,15 @@ type BudgetContextType = {
 
 const BudgetContext = createContext<BudgetContextType | undefined>(undefined);
 
-// Storage keys
-const STORAGE_KEYS = {
-  CATEGORIES: '@budget_categories',
-  RECURRING_TRANSACTIONS: '@recurring_transactions',
-  SAVINGS_GOALS: '@savings_goals',
-};
-
 export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
   const [categories, setCategories] = useState<BudgetCategory[]>([]);
   const [recurringTransactions, setRecurringTransactions] = useState<RecurringTransaction[]>([]);
   const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
 
-  // Load data from storage on mount
+  // Track sent notifications to prevent duplicates
+  const [sentNotifications, setSentNotifications] = useState<Set<string>>(new Set());
+
   // Set up notification listeners
   const setupNotificationListeners = async () => {
     if (Platform.OS === 'web') return; // Skip on web to avoid UnavailabilityError
@@ -118,239 +122,334 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   };
 
-  // Load data from AsyncStorage
-  const loadData = async () => {
-    try {
-      const [categoriesData, transactionsData, goalsData] = await Promise.all([
-        AsyncStorage.getItem(STORAGE_KEYS.CATEGORIES),
-        AsyncStorage.getItem(STORAGE_KEYS.RECURRING_TRANSACTIONS),
-        AsyncStorage.getItem(STORAGE_KEYS.SAVINGS_GOALS),
-      ]);
-
-      if (categoriesData) setCategories(JSON.parse(categoriesData));
-      if (transactionsData) setRecurringTransactions(JSON.parse(transactionsData));
-      if (goalsData) setSavingsGoals(JSON.parse(goalsData));
-    } catch (error) {
-      console.error('Error loading budget data:', error);
-    }
-  };
-
-  // Load data from storage on mount
   useEffect(() => {
-    loadData();
     setupNotificationListeners();
   }, []);
 
-  // Save data to AsyncStorage
-  const saveData = useCallback(async (key: string, data: any) => {
-    try {
-      await AsyncStorage.setItem(key, JSON.stringify(data));
-    } catch (error) {
-      console.error(`Error saving ${key}:`, error);
+  // Load data from Firestore
+  useEffect(() => {
+    if (!user) {
+      setCategories([]);
+      setRecurringTransactions([]);
+      setSavingsGoals([]);
+      return;
     }
-  }, []);
+
+    // Subscribe to Categories
+    const unsubCategories = onSnapshot(collection(db, 'users', user.uid, 'categories'), (snap) => {
+      const items: BudgetCategory[] = [];
+      snap.forEach(doc => items.push(doc.data() as BudgetCategory));
+      setCategories(items);
+    });
+
+    // Subscribe to Recurring Transactions
+    const unsubRecurring = onSnapshot(collection(db, 'users', user.uid, 'recurring_transactions'), (snap) => {
+      const items: RecurringTransaction[] = [];
+      snap.forEach(doc => items.push(doc.data() as RecurringTransaction));
+      setRecurringTransactions(items);
+    });
+
+    // Subscribe to Savings Goals
+    const unsubGoals = onSnapshot(collection(db, 'users', user.uid, 'savings_goals'), (snap) => {
+      const items: SavingsGoal[] = [];
+      snap.forEach(doc => items.push(doc.data() as SavingsGoal));
+      setSavingsGoals(items);
+    });
+
+    return () => {
+      unsubCategories();
+      unsubRecurring();
+      unsubGoals();
+    };
+  }, [user]);
+
 
   // Categories
   const addCategory = async (category: Omit<BudgetCategory, 'id' | 'spent'>) => {
+    if (!user) return;
+    const id = Date.now().toString();
     const newCategory = {
       ...category,
-      id: Date.now().toString(),
+      id,
       spent: 0,
     };
-    const updatedCategories = [...categories, newCategory];
-    setCategories(updatedCategories);
-    await saveData(STORAGE_KEYS.CATEGORIES, updatedCategories);
+    try {
+      await setDoc(doc(db, 'users', user.uid, 'categories', id), newCategory);
+    } catch (e) {
+      console.error("Error adding category", e);
+    }
   };
 
   const updateCategory = async (id: string, updates: Partial<BudgetCategory>) => {
-    const updatedCategories = categories.map(cat =>
-      cat.id === id ? { ...cat, ...updates } : cat
-    );
-    setCategories(updatedCategories);
-    await saveData(STORAGE_KEYS.CATEGORIES, updatedCategories);
+    if (!user) return;
+    try {
+      await setDoc(doc(db, 'users', user.uid, 'categories', id), updates, { merge: true });
+    } catch (e) {
+      console.error("Error updating category", e);
+    }
   };
 
   const deleteCategory = async (id: string) => {
-    const updatedCategories = categories.filter(cat => cat.id !== id);
-    setCategories(updatedCategories);
-    await saveData(STORAGE_KEYS.CATEGORIES, updatedCategories);
+    if (!user) return;
+    try {
+      await deleteDoc(doc(db, 'users', user.uid, 'categories', id));
+    } catch (e) {
+      console.error("Error deleting category", e);
+    }
   };
 
   // Sync category spent amounts from transactions
   const syncCategorySpent = useCallback(async (transactions: Transaction[]) => {
+    if (!user) return;
+
     // Calculate spent amount for each category based on transactions
     const now = new Date();
     const currentMonth = now.getMonth();
     const currentYear = now.getFullYear();
 
-    setCategories(prevCategories => {
-      // 1. Create a map of existing categories by lowercase name
-      const existingMap = new Map(prevCategories.map(c => [c.name.toLowerCase(), c]));
+    // 1. Create a map of existing categories by lowercase name
+    const existingMap = new Map(categories.map(c => [c.name.toLowerCase(), c]));
 
-      // 2. Identify active default categories that aren't in state
-      const additionalCategories: BudgetCategory[] = [];
+    // 2. Identify active default categories that aren't in state
+    const toAdd: BudgetCategory[] = [];
 
-      Object.entries(DEFAULT_CATEGORY_CONFIG).forEach(([name, config]) => {
-        if (!existingMap.has(name.toLowerCase())) {
-          // Add default category to state if missing
-          additionalCategories.push({
-            id: `default_${name}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-            name: name.charAt(0).toUpperCase() + name.slice(1),
-            limit: config.budget,
-            spent: 0,
-            color: config.color,
-            icon: config.icon,
-          });
-        }
-      });
+    // Helper: Generate deterministic ID effectively
+    const getDeterministicId = (name: string) => `default_${name.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
 
-      // 3. Combine existing + new default categories
-      const allCategoriesToProcess = [...prevCategories, ...additionalCategories];
-
-      // 4. Calculate spent for all
-      const updatedCategories = allCategoriesToProcess.map(cat => {
-        // Calculate spent for current month for this category
-        const spent = transactions
-          .filter(tx => {
-            const txDate = new Date(tx.date);
-            return (
-              tx.type === 'expense' &&
-              txDate.getMonth() === currentMonth &&
-              txDate.getFullYear() === currentYear &&
-              tx.category?.toLowerCase() === cat.name.toLowerCase()
-            );
-          })
-          .reduce((sum, tx) => sum + (tx.amount || 0), 0);
-
-        return { ...cat, spent };
-      });
-
-      // Save to storage asynchronously
-      saveData(STORAGE_KEYS.CATEGORIES, updatedCategories);
-
-      return updatedCategories;
+    Object.entries(DEFAULT_CATEGORY_CONFIG).forEach(([name, config]) => {
+      // Check if we already have this category (by name)
+      // We check strictly by name to avoid adding "Food" if "food" exists
+      if (!existingMap.has(name.toLowerCase())) {
+        toAdd.push({
+          id: getDeterministicId(name),
+          name: name.charAt(0).toUpperCase() + name.slice(1),
+          limit: config.budget,
+          spent: 0,
+          color: config.color,
+          icon: config.icon,
+        });
+      }
     });
-  }, [saveData]);
+
+    // Cleanup Duplicates: If we find multiple categories with the same name, keep one and delete others
+    // We prefer the one with the deterministic ID, or the oldest one.
+    const uniqueNames = new Set<string>();
+    const duplicatesToDelete: string[] = [];
+
+    // Sort so deterministics come first, then older ones
+    const sortedCategories = [...categories].sort((a, b) => {
+      const aIsDet = a.id.startsWith('default_');
+      const bIsDet = b.id.startsWith('default_');
+      if (aIsDet && !bIsDet) return -1;
+      if (!aIsDet && bIsDet) return 1;
+      return a.id.localeCompare(b.id);
+    });
+
+    sortedCategories.forEach(c => {
+      const key = c.name.toLowerCase();
+      if (uniqueNames.has(key)) {
+        duplicatesToDelete.push(c.id);
+      } else {
+        uniqueNames.add(key);
+      }
+    });
+
+    const batch = writeBatch(db);
+    let hasBatchOps = false;
+
+    // Delete duplicates
+    if (duplicatesToDelete.length > 0) {
+      duplicatesToDelete.forEach(id => {
+        batch.delete(doc(db, 'users', user.uid, 'categories', id));
+      });
+      hasBatchOps = true;
+    }
+
+    // Add missing defaults
+    if (toAdd.length > 0) {
+      toAdd.forEach(cat => {
+        batch.set(doc(db, 'users', user.uid, 'categories', cat.id), cat);
+      });
+      hasBatchOps = true;
+    }
+
+    if (hasBatchOps) {
+      try {
+        await batch.commit();
+      } catch (e) {
+        console.error("Error syncing categories", e);
+      }
+      // If we made structural changes, return early to let snapshot update state
+      return;
+    }
+
+    // We need to work with the "latest" list.
+    const allCategories = [...categories, ...toAdd];
+
+    // 3. batch update spent
+    const updateBatch = writeBatch(db);
+    let hasUpdates = false;
+
+    allCategories.forEach(cat => {
+      // Calculate spent for current month for this category
+      const spent = transactions
+        .filter(tx => {
+          const txDate = new Date(tx.date);
+          return (
+            tx.type === 'expense' &&
+            txDate.getMonth() === currentMonth &&
+            txDate.getFullYear() === currentYear &&
+            tx.category?.toLowerCase() === cat.name.toLowerCase()
+          );
+        })
+        .reduce((sum, tx) => sum + (tx.amount || 0), 0);
+
+      if (Math.abs(cat.spent - spent) > 0.01) { // simple float diff check
+        updateBatch.update(doc(db, 'users', user.uid, 'categories', cat.id), { spent });
+        hasUpdates = true;
+      }
+    });
+
+    if (hasUpdates) {
+      try {
+        await updateBatch.commit();
+      } catch (e) {
+        console.error("Error syncing spent", e);
+      }
+    }
+
+  }, [categories, user]);
 
   // Recurring Transactions
   const addRecurringTransaction = async (transaction: Omit<RecurringTransaction, 'id'>) => {
+    if (!user) return;
+    const id = Date.now().toString();
     const newTransaction = {
       ...transaction,
-      id: Date.now().toString(),
+      id,
     };
-    const updatedTransactions = [...recurringTransactions, newTransaction];
-    setRecurringTransactions(updatedTransactions);
-    await saveData(STORAGE_KEYS.RECURRING_TRANSACTIONS, updatedTransactions);
-    scheduleNotification(newTransaction);
+    try {
+      await setDoc(doc(db, 'users', user.uid, 'recurring_transactions', id), newTransaction);
+      scheduleNotification(newTransaction);
+    } catch (e) {
+      console.error("Error adding recurring tx", e);
+    }
   };
 
   const updateRecurringTransaction = async (id: string, updates: Partial<RecurringTransaction>) => {
-    const updatedTransactions = recurringTransactions.map(tx =>
-      tx.id === id ? { ...tx, ...updates } : tx
-    );
-    setRecurringTransactions(updatedTransactions);
-    await saveData(STORAGE_KEYS.RECURRING_TRANSACTIONS, updatedTransactions);
+    if (!user) return;
+    try {
+      await setDoc(doc(db, 'users', user.uid, 'recurring_transactions', id), updates, { merge: true });
+    } catch (e) {
+      console.error("Error updating recurring tx", e);
+    }
   };
 
   const deleteRecurringTransaction = async (id: string) => {
-    const updatedTransactions = recurringTransactions.filter(tx => tx.id !== id);
-    setRecurringTransactions(updatedTransactions);
-    await saveData(STORAGE_KEYS.RECURRING_TRANSACTIONS, updatedTransactions);
+    if (!user) return;
+    try {
+      await deleteDoc(doc(db, 'users', user.uid, 'recurring_transactions', id));
+    } catch (e) {
+      console.error("Error deleting recurring tx", e);
+    }
   };
 
   // Process recurring transactions that are due and add them to transaction history
   const processRecurringTransactions = useCallback(async (addTransaction: (t: Transaction) => Promise<string>) => {
+    if (!user) return 0;
+
     let processedCount = 0;
     const now = Date.now();
+    const batch = writeBatch(db);
+    let hasUpdates = false;
 
-    const updatedRecurring = await Promise.all(
-      recurringTransactions.map(async (rt) => {
-        try {
-          // Parse date in YYYY-MM-DD format
-          let nextDate: Date;
-          if (rt.nextDate.includes('-')) {
-            // YYYY-MM-DD format
-            const [year, month, day] = rt.nextDate.split('-').map(Number);
-            nextDate = new Date(year, month - 1, day);
-          } else {
-            nextDate = new Date(rt.nextDate);
+    for (const rt of recurringTransactions) {
+      try {
+        // Parse date in YYYY-MM-DD format
+        let nextDate: Date;
+        if (rt.nextDate.includes('-')) {
+          // YYYY-MM-DD format
+          const [year, month, day] = rt.nextDate.split('-').map(Number);
+          nextDate = new Date(year, month - 1, day);
+        } else {
+          nextDate = new Date(rt.nextDate);
+        }
+
+        // Set time to start of day for comparison
+        nextDate.setHours(0, 0, 0, 0);
+        const today = new Date(now);
+        today.setHours(0, 0, 0, 0);
+
+        if (isNaN(nextDate.getTime())) continue;
+
+        // Check if the recurring transaction is due (nextDate is today or in the past)
+        const isDue = nextDate.getTime() <= today.getTime();
+
+        if (isDue) {
+          // Create transaction from recurring - use the due date, not current time
+          const transactionDate = new Date(nextDate);
+          // Set to current time but keep the date
+          const nowTime = new Date();
+          transactionDate.setHours(nowTime.getHours(), nowTime.getMinutes(), nowTime.getSeconds());
+
+          const newTransaction: Transaction = {
+            id: `${rt.id}-${transactionDate.getTime()}`,
+            type: rt.type,
+            amount: rt.amount,
+            category: rt.category,
+            account: 'default',
+            date: transactionDate.getTime(),
+            note: rt.description || `Recurring: ${rt.category}`,
+          };
+
+          // Add to transaction history (using the provided function which writes to DB)
+          await addTransaction(newTransaction);
+          processedCount++;
+
+          // Calculate next date based on frequency
+          let nextDueDate = new Date(nextDate);
+          switch (rt.frequency) {
+            case 'daily':
+              nextDueDate.setDate(nextDueDate.getDate() + 1);
+              break;
+            case 'weekly':
+              nextDueDate.setDate(nextDueDate.getDate() + 7);
+              break;
+            case 'monthly':
+              nextDueDate.setMonth(nextDueDate.getMonth() + 1);
+              break;
           }
 
-          // Set time to start of day for comparison
-          nextDate.setHours(0, 0, 0, 0);
-          const today = new Date(now);
-          today.setHours(0, 0, 0, 0);
-
-          if (isNaN(nextDate.getTime())) return rt;
-
-          // Check if the recurring transaction is due (nextDate is today or in the past)
-          const isDue = nextDate.getTime() <= today.getTime();
-
-          if (isDue) {
-            // Create transaction from recurring - use the due date, not current time
-            const transactionDate = new Date(nextDate);
-            // Set to current time but keep the date
-            const nowTime = new Date();
-            transactionDate.setHours(nowTime.getHours(), nowTime.getMinutes(), nowTime.getSeconds());
-
-            const newTransaction: Transaction = {
-              id: `${rt.id}-${transactionDate.getTime()}`,
-              type: rt.type,
-              amount: rt.amount,
-              category: rt.category,
-              account: 'default',
-              date: transactionDate.getTime(),
-              note: rt.description || `Recurring: ${rt.category}`,
-            };
-
-            // Add to transaction history
-            await addTransaction(newTransaction);
-            processedCount++;
-
-            // Calculate next date based on frequency
-            let nextDueDate = new Date(nextDate);
-            switch (rt.frequency) {
-              case 'daily':
-                nextDueDate.setDate(nextDueDate.getDate() + 1);
-                break;
-              case 'weekly':
-                nextDueDate.setDate(nextDueDate.getDate() + 7);
-                break;
-              case 'monthly':
-                nextDueDate.setMonth(nextDueDate.getMonth() + 1);
-                break;
+          // Check if end date has passed
+          let shouldUpdate = true;
+          if (rt.endDate) {
+            const endDate = new Date(rt.endDate);
+            if (nextDueDate > endDate) {
+              shouldUpdate = false;
             }
+          }
 
-            // Check if end date has passed
-            if (rt.endDate) {
-              const endDate = new Date(rt.endDate);
-              if (nextDueDate > endDate) {
-                // Don't update nextDate, transaction has ended
-                return rt;
-              }
-            }
-
+          if (shouldUpdate) {
             // Update next date - format as YYYY-MM-DD
             const year = nextDueDate.getFullYear();
             const month = String(nextDueDate.getMonth() + 1).padStart(2, '0');
             const day = String(nextDueDate.getDate()).padStart(2, '0');
-            return { ...rt, nextDate: `${year}-${month}-${day}` };
+
+            batch.update(doc(db, 'users', user.uid, 'recurring_transactions', rt.id), { nextDate: `${year}-${month}-${day}` });
+            hasUpdates = true;
           }
-
-          return rt;
-        } catch (error) {
-          console.error('Error processing recurring transaction:', error);
-          return rt;
         }
-      })
-    );
+      } catch (error) {
+        console.error('Error processing recurring transaction:', error);
+      }
+    }
 
-    // Update recurring transactions with new next dates
-    setRecurringTransactions(updatedRecurring);
-    await saveData(STORAGE_KEYS.RECURRING_TRANSACTIONS, updatedRecurring);
+    if (hasUpdates) {
+      await batch.commit();
+    }
 
     return processedCount;
-  }, [recurringTransactions, saveData]);
+  }, [recurringTransactions, user]);
 
   // Schedule notification for recurring transaction
   const scheduleNotification = async (transaction: RecurringTransaction) => {
@@ -378,33 +477,38 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   };
 
-  // Track sent notifications to prevent duplicates
-  const [sentNotifications, setSentNotifications] = useState<Set<string>>(new Set());
-
   // Savings Goals
   const addSavingsGoal = async (goal: Omit<SavingsGoal, 'id'>) => {
+    if (!user) return;
+    const id = Date.now().toString();
     const newGoal = {
       ...goal,
-      id: Date.now().toString(),
+      id,
       spent: 0,
     };
-    const updatedGoals = [...savingsGoals, newGoal];
-    setSavingsGoals(updatedGoals);
-    await saveData(STORAGE_KEYS.SAVINGS_GOALS, updatedGoals);
+    try {
+      await setDoc(doc(db, 'users', user.uid, 'savings_goals', id), newGoal);
+    } catch (e) {
+      console.error("Error adding savings goal", e);
+    }
   };
 
   const updateSavingsGoal = async (id: string, updates: Partial<SavingsGoal>) => {
-    const updatedGoals = savingsGoals.map(goal =>
-      goal.id === id ? { ...goal, ...updates } : goal
-    );
-    setSavingsGoals(updatedGoals);
-    await saveData(STORAGE_KEYS.SAVINGS_GOALS, updatedGoals);
+    if (!user) return;
+    try {
+      await setDoc(doc(db, 'users', user.uid, 'savings_goals', id), updates, { merge: true });
+    } catch (e) {
+      console.error("Error updating savings goal", e);
+    }
   };
 
   const deleteSavingsGoal = async (id: string) => {
-    const updatedGoals = savingsGoals.filter(goal => goal.id !== id);
-    setSavingsGoals(updatedGoals);
-    await saveData(STORAGE_KEYS.SAVINGS_GOALS, updatedGoals);
+    if (!user) return;
+    try {
+      await deleteDoc(doc(db, 'users', user.uid, 'savings_goals', id));
+    } catch (e) {
+      console.error("Error deleting savings goal", e);
+    }
   };
 
   const addToSavings = async (goalId: string, amount: number) => {
@@ -416,7 +520,6 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       // Check if goal is reached
       if (newAmount >= goal.targetAmount) {
         if (Platform.OS === 'web') {
-          // On web, maybe use a simple alert or toast if desired, or nothing for now to avoid errors
           console.log('Goal reached:', goal.name);
           return;
         }
@@ -453,10 +556,12 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         const daysUntilDue = Math.ceil((nextDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
         const notificationKey = `tx_${tx.id}_${nextDate.toDateString()}`;
 
-        if (daysUntilDue <= 1 && daysUntilDue >= 0 && !sentNotifications.has(notificationKey)) {
+        if (daysUntilDue <= 1 && daysUntilDue >= 0) {
+          // Always add to local alerts list for UI display
           alerts.push(`Upcoming ${tx.type}: ₹${tx.amount.toFixed(2)} for ${tx.description || tx.category} (${daysUntilDue === 0 ? 'today' : 'tomorrow'})`);
 
-          if (Platform.OS !== 'web') {
+          // Only send push notification if not sent recently
+          if (!sentNotifications.has(notificationKey) && Platform.OS !== 'web') {
             try {
               const Notifications = await import('expo-notifications');
               await Notifications.scheduleNotificationAsync({
@@ -485,13 +590,15 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         const percentage = category.limit > 0 ? (category.spent / category.limit) * 100 : 0;
         const notificationKey = `budget_${category.id}_${Math.floor(percentage / 10) * 10}`; // Group by 10% ranges
 
-        if (percentage >= 90 && !sentNotifications.has(notificationKey)) {
+        if (percentage >= 90) {
+          // Always add to local alerts list for UI display
           alerts.push(`${category.name} budget: ${Math.round(percentage)}% used (₹${category.spent.toFixed(2)} / ₹${category.limit.toFixed(2)})`);
           if (percentage >= 100) {
             alerts.push(`⚠️ ${category.name} budget EXCEEDED!`);
           }
 
-          if (Platform.OS !== 'web') {
+          // Only send push notification if not sent recently
+          if (!sentNotifications.has(notificationKey) && Platform.OS !== 'web') {
             try {
               const Notifications = await import('expo-notifications');
               await Notifications.scheduleNotificationAsync({

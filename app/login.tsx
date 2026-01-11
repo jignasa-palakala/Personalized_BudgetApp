@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -29,7 +30,7 @@ export default function LoginScreen() {
   const buttonOpacity = useSharedValue(1);
 
   const colorScheme = useColorScheme();
-  
+
   const animatedButtonStyle = useAnimatedStyle(() => {
     return {
       transform: [{ scale: buttonScale.value }],
@@ -40,7 +41,7 @@ export default function LoginScreen() {
   const handlePressIn = () => {
     buttonScale.value = withSpring(0.97);
   };
-  
+
   const handlePressOut = () => {
     buttonScale.value = withSpring(1);
   };
@@ -71,126 +72,129 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView 
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={[styles.container, { backgroundColor: colors.background }]}
-    >
-      <ScrollView 
-        contentContainerStyle={styles.scrollContainer}
-        keyboardShouldPersistTaps="handled"
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={[styles.container, { backgroundColor: colors.background }]}
       >
-        <View style={styles.logoContainer}>
-          <Ionicons 
-            name="wallet-outline" 
-            size={80} 
-            color={colors.primary} 
-          />
-          <Text style={[styles.title, { color: colors.text }]}>Finora</Text>
-          <Text style={[styles.subtitle, { color: colors.text }]}>Sign in to continue</Text>
-        </View>
-
-        {error ? (
-          <View style={styles.errorContainer}>
-            <Ionicons name="alert-circle" size={20} color={colors.error} />
-            <Text style={[styles.errorText, { color: colors.error }]}>{error}</Text>
-          </View>
-        ) : null}
-
-        <View style={styles.formContainer}>
-          <View style={styles.inputContainer}>
-            <Ionicons 
-              name="mail-outline" 
-              size={20} 
-              color={colors.text} 
-              style={styles.inputIcon} 
+        <ScrollView
+          contentContainerStyle={[styles.scrollContainer, { backgroundColor: colors.background }]}
+          style={{ flex: 1, backgroundColor: colors.background }}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.logoContainer}>
+            <Ionicons
+              name="wallet-outline"
+              size={80}
+              color={colors.primary}
             />
-            <TextInput
-              placeholder="Email"
-              placeholderTextColor={colors.inputPlaceholder}
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              style={[styles.input, { 
-                color: colors.text, 
-                backgroundColor: colors.inputBackground,
-                borderColor: colors.border 
-              }]}
-              editable={!loading}
-            />
+            <Text style={[styles.title, { color: colors.text }]}>Finora</Text>
+            <Text style={[styles.subtitle, { color: colors.text }]}>Sign in to continue</Text>
           </View>
 
-          <View style={styles.inputContainer}>
-            <Ionicons 
-              name="lock-closed-outline" 
-              size={20} 
-              color={colors.text} 
-              style={styles.inputIcon} 
-            />
-            <TextInput
-              placeholder="Password"
-              placeholderTextColor={colors.inputPlaceholder}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry={secureTextEntry}
-              style={[styles.input, { 
-                color: colors.text, 
-                backgroundColor: colors.inputBackground,
-                borderColor: colors.border 
-              }]}
-              editable={!loading}
-            />
-            <TouchableOpacity 
-              onPress={toggleSecureEntry}
-              style={styles.eyeIcon}
-            >
-              <Ionicons 
-                name={secureTextEntry ? 'eye-off-outline' : 'eye-outline'} 
-                size={20} 
-                color={colors.text} 
+          {error ? (
+            <View style={styles.errorContainer}>
+              <Ionicons name="alert-circle" size={20} color={colors.error} />
+              <Text style={[styles.errorText, { color: colors.error }]}>{error}</Text>
+            </View>
+          ) : null}
+
+          <View style={styles.formContainer}>
+            <View style={styles.inputContainer}>
+              <Ionicons
+                name="mail-outline"
+                size={20}
+                color={colors.text}
+                style={styles.inputIcon}
               />
-            </TouchableOpacity>
-          </View>
+              <TextInput
+                placeholder="Email"
+                placeholderTextColor={colors.inputPlaceholder}
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                style={[styles.input, {
+                  color: colors.text,
+                  backgroundColor: colors.inputBackground,
+                  borderColor: colors.border
+                }]}
+                editable={!loading}
+              />
+            </View>
 
-          <Animated.View style={[styles.buttonContainer, animatedButtonStyle]}>
-            <TouchableOpacity 
-              onPressIn={handlePressIn}
-              onPressOut={handlePressOut}
-              onPress={handleLogin}
-              activeOpacity={0.9}
-              disabled={loading}
-              style={styles.touchable}
-            >
-              <LinearGradient
-                colors={isDark ? ["#0EA5E9", "#38BDF8"] : ["#556B2F", "#A3B18A"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.gradient}
+            <View style={styles.inputContainer}>
+              <Ionicons
+                name="lock-closed-outline"
+                size={20}
+                color={colors.text}
+                style={styles.inputIcon}
+              />
+              <TextInput
+                placeholder="Password"
+                placeholderTextColor={colors.inputPlaceholder}
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={secureTextEntry}
+                style={[styles.input, {
+                  color: colors.text,
+                  backgroundColor: colors.inputBackground,
+                  borderColor: colors.border
+                }]}
+                editable={!loading}
+              />
+              <TouchableOpacity
+                onPress={toggleSecureEntry}
+                style={styles.eyeIcon}
               >
-                {loading ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <Text style={styles.buttonText}>Sign In</Text>
-                )}
-              </LinearGradient>
-            </TouchableOpacity>
-          </Animated.View>
-
-          <View style={styles.footer}>
-            <Text style={[styles.footerText, { color: colors.text }]}>
-              Don&apos;t have an account?{' '}
-            </Text>
-            <Link href="/signup" asChild>
-              <TouchableOpacity>
-                <Text style={[styles.footerLink, { color: colors.primary }]}>
-                  Sign Up
-                </Text>
+                <Ionicons
+                  name={secureTextEntry ? 'eye-off-outline' : 'eye-outline'}
+                  size={20}
+                  color={colors.text}
+                />
               </TouchableOpacity>
-            </Link>
+            </View>
+
+            <Animated.View style={[styles.buttonContainer, animatedButtonStyle]}>
+              <TouchableOpacity
+                onPressIn={handlePressIn}
+                onPressOut={handlePressOut}
+                onPress={handleLogin}
+                activeOpacity={0.9}
+                disabled={loading}
+                style={styles.touchable}
+              >
+                <LinearGradient
+                  colors={isDark ? ["#0EA5E9", "#38BDF8"] : ["#556B2F", "#A3B18A"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.gradient}
+                >
+                  {loading ? (
+                    <ActivityIndicator color="#fff" />
+                  ) : (
+                    <Text style={styles.buttonText}>Sign In</Text>
+                  )}
+                </LinearGradient>
+              </TouchableOpacity>
+            </Animated.View>
+
+            <View style={styles.footer}>
+              <Text style={[styles.footerText, { color: colors.text }]}>
+                Don&apos;t have an account?{' '}
+              </Text>
+              <Link href="/signup" asChild>
+                <TouchableOpacity>
+                  <Text style={[styles.footerLink, { color: colors.primary }]}>
+                    Sign Up
+                  </Text>
+                </TouchableOpacity>
+              </Link>
+            </View>
           </View>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 

@@ -68,13 +68,16 @@ export default function ImportHub() {
   };
 
   return (
-    <ScrollView contentContainerStyle={[styles.container, { backgroundColor: colors.background }]}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.background }}
+      contentContainerStyle={[styles.container, { backgroundColor: colors.background }]}
+    >
       <Text style={styles.title}>Import Transactions</Text>
-      
+
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>File Import</Text>
-        <Pressable 
-          onPress={() => navigateTo('csv')} 
+        <Pressable
+          onPress={() => navigateTo('csv')}
           style={styles.importOption}
         >
           <Text style={styles.optionText}>CSV Import</Text>
@@ -86,8 +89,8 @@ export default function ImportHub() {
 
       <View style={[styles.section, { marginTop: 16 }]}>
         <Text style={styles.sectionTitle}>Mobile Import</Text>
-        <Pressable 
-          onPress={() => navigateTo('sms')} 
+        <Pressable
+          onPress={() => navigateTo('sms')}
           style={styles.importOption}
         >
           <Text style={styles.optionText}>SMS Import</Text>

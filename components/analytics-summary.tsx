@@ -1,15 +1,16 @@
 import { darkColors, lightColors } from "@/constants/colors";
+import { Transaction } from "@/contexts/TransactionContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { Transaction } from "@/contexts/TransactionContext";
 
 interface AnalyticsSummaryProps {
   transactions: Transaction[];
+  currency: string;
 }
 
-export default function AnalyticsSummary({ transactions }: AnalyticsSummaryProps) {
+export default function AnalyticsSummary({ transactions, currency }: AnalyticsSummaryProps) {
   const scheme = useColorScheme();
   const theme = scheme === "dark" ? darkColors : lightColors;
 
@@ -17,9 +18,6 @@ export default function AnalyticsSummary({ transactions }: AnalyticsSummaryProps
     let inc = 0;
     let exp = 0;
 
-    // Filter for current month/year if needed, but for now we'll do all time 
-    // or maybe the parent component handles filtering.
-    // Let's assume these are the transactions to be analyzed.
     transactions.forEach((t) => {
       const amount = Number(t.amount) || 0;
       if (t.type === "income") inc += amount;
@@ -34,11 +32,7 @@ export default function AnalyticsSummary({ transactions }: AnalyticsSummaryProps
   }, [transactions]);
 
   const formatCurrency = (amount: number) => {
-    try {
-      return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount);
-    } catch {
-      return `$${amount.toFixed(2)}`;
-    }
+    return `${currency}${amount.toFixed(2)}`;
   };
 
   return (

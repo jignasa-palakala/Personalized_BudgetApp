@@ -2,7 +2,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { createUserWithEmailAndPassword } from "firebase/auth";
+import { createUserWithEmailAndPassword, signOut } from "firebase/auth";
 import { doc, setDoc } from "firebase/firestore";
 import { useState } from "react";
 import {
@@ -84,6 +84,10 @@ export default function SignupScreen() {
         createdAt: new Date().toISOString(),
       });
 
+      // Explicitly sign out to prevent auto-login
+      await signOut(auth);
+
+      alert("Account created successfully! Please sign in.");
       // Redirect to login page after signup
       router.replace("/login");
     } catch (error: any) {
@@ -105,10 +109,11 @@ export default function SignupScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContainer}
+          contentContainerStyle={[styles.scrollContainer]}
+          style={{ flex: 1, backgroundColor: colors.background }}
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.logoContainer}>
