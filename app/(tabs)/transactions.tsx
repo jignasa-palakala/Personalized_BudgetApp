@@ -184,8 +184,8 @@ export default function TransactionHistory() {
         renderItem={({ item }) => (
           <View>
             <Text style={[styles.dateHeader, { color: colors.text }]}>{item.title}</Text>
-            {item.data.map((transaction) => (
-              <View key={transaction.id}>
+            {item.data.map((transaction, index) => (
+              <View key={`${transaction.id}-${index}`}>
                 {renderTransaction({ item: transaction })}
               </View>
             ))}
@@ -252,9 +252,9 @@ export default function TransactionHistory() {
                       style={{ color: colors.text }}
                     >
                       <Picker.Item label="All Categories" value="all" />
-                      {categories.map((cat) => (
+                      {categories.map((cat, index) => (
                         <Picker.Item
-                          key={cat}
+                          key={`${cat}-${index}`}
                           label={cat.charAt(0).toUpperCase() + cat.slice(1)}
                           value={cat}
                         />

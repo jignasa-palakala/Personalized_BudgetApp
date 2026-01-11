@@ -18,6 +18,7 @@ import GoalSettingModal from '../../components/GoalSettingModal';
 import { useBudget } from '../../contexts/BudgetContext';
 import { useCategoryGoals } from '../../contexts/CategoryGoalsContext';
 
+import ThemedAlert from '@/components/ThemedAlert';
 import { darkColors, lightColors } from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -48,6 +49,16 @@ export default function Dashboard() {
   const [isGoalModalVisible, setIsGoalModalVisible] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  /* Alert Config */
+  const [alertConfig, setAlertConfig] = useState<{
+    visible: boolean;
+    title: string;
+    message?: string;
+    buttons?: any[];
+  }>({ visible: false, title: '' });
+
+  const hideAlert = () => setAlertConfig(prev => ({ ...prev, visible: false }));
+
   // Global Currency Switch Handler (Reflecting Profile Page Logic)
   const handleCurrencySelect = async (newCurrency: string) => {
     if (newCurrency === currency) {
@@ -55,29 +66,40 @@ export default function Dashboard() {
       return;
     }
 
-    Alert.alert(
-      "Change Currency",
-      `Do you want to convert all your existing amounts from ${currency} to ${newCurrency}?`,
-      [
+    setAlertConfig({
+      visible: true,
+      title: "Change Currency",
+      message: `Do you want to convert all your existing amounts from ${currency} to ${newCurrency}?`,
+      buttons: [
         {
           text: "Cancel",
-          style: "cancel"
+          style: "cancel",
+          onPress: hideAlert
         },
         {
-          text: "Just Change Symbol",
+          text: "Change Symbol",
           onPress: async () => {
             try {
+              hideAlert();
               await updateProfile({ currency: newCurrency });
               setShowConverter(false);
             } catch (error) {
-              Alert.alert("Error", "Failed to update currency symbol.");
+              setTimeout(() => {
+                setAlertConfig({
+                  visible: true,
+                  title: "Error",
+                  message: "Failed to update currency symbol.",
+                  buttons: [{ text: "OK", style: 'default', onPress: hideAlert }]
+                });
+              }, 500);
             }
           }
         },
         {
-          text: "Convert Everything",
+          text: "Convert All",
           style: "destructive",
           onPress: async () => {
+            hideAlert();
             try {
               setLoading(true);
               setShowConverter(false);
@@ -85,9 +107,25 @@ export default function Dashboard() {
                 await convertAllUserData(user.uid, currency, newCurrency);
               }
               await updateProfile({ currency: newCurrency });
-              Alert.alert("Success", "All your data has been converted to " + newCurrency);
+
+              setTimeout(() => {
+                setAlertConfig({
+                  visible: true,
+                  title: "Success",
+                  message: "All your data has been converted to " + newCurrency,
+                  buttons: [{ text: "OK", style: 'default', onPress: hideAlert }]
+                });
+              }, 500);
+
             } catch (error) {
-              Alert.alert("Error", "Failed to convert data. Please try again.");
+              setTimeout(() => {
+                setAlertConfig({
+                  visible: true,
+                  title: "Error",
+                  message: "Failed to convert data. Please try again.",
+                  buttons: [{ text: "OK", style: 'default', onPress: hideAlert }]
+                });
+              }, 500);
               console.error(error);
             } finally {
               setLoading(false);
@@ -95,7 +133,7 @@ export default function Dashboard() {
           }
         }
       ]
-    );
+    });
   };
 
   const scheme = useColorScheme();
@@ -561,6 +599,14 @@ export default function Dashboard() {
           </View>
         </View>
       </Modal>
+
+      <ThemedAlert
+        visible={alertConfig.visible}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        buttons={alertConfig.buttons}
+        onDismiss={hideAlert}
+      />
     </SafeAreaView>
   );
 }

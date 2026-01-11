@@ -1,3 +1,4 @@
+import ThemedAlert from '@/components/ThemedAlert';
 import { darkColors, lightColors } from "@/constants/colors";
 import { useAuth } from "@/contexts/AuthContext";
 import { auth } from "@/firebase";
@@ -7,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from "expo-router";
 import { signOut } from "firebase/auth";
 import { useState } from "react";
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 export default function ProfileScreen() {
   const scheme = useColorScheme();
@@ -27,30 +28,43 @@ export default function ProfileScreen() {
     { label: "Japan (¥)", value: "¥", name: "JPY" },
   ];
 
+  const [alertConfig, setAlertConfig] = useState<{
+    visible: boolean;
+    title: string;
+    message?: string;
+    buttons?: any[];
+  }>({ visible: false, title: '' });
+
+  const hideAlert = () => setAlertConfig(prev => ({ ...prev, visible: false }));
+
   const handleCurrencySelect = async (newCurrency: string) => {
     if (newCurrency === currency) {
       setShowCurrencyModal(false);
       return;
     }
 
-    Alert.alert(
-      "Change Currency",
-      `Do you want to convert all your existing amounts from ${currency} to ${newCurrency}?`,
-      [
+    setAlertConfig({
+      visible: true,
+      title: "Change Currency",
+      message: `Do you want to convert all your existing amounts from ${currency} to ${newCurrency}?`,
+      buttons: [
         {
           text: "Cancel",
-          style: "cancel"
+          style: "cancel",
+          onPress: hideAlert
         },
         {
-          text: "Just Change Symbol",
+          text: "Change Symbol",
           onPress: async () => {
+            hideAlert();
             updateCurrencyOnly(newCurrency);
           }
         },
         {
-          text: "Convert Everything",
-          style: "destructive", // Emphasize this action
+          text: "Convert All", // Shortened for button width
+          style: "destructive",
           onPress: async () => {
+            hideAlert();
             try {
               setLoading(true);
               setShowCurrencyModal(false);
@@ -58,9 +72,26 @@ export default function ProfileScreen() {
                 await convertAllUserData(user.uid, currency, newCurrency);
               }
               await updateProfile({ currency: newCurrency });
-              Alert.alert("Success", "All your data has been converted to " + newCurrency);
+              // We can use ThemedAlert for success too, but for now simple alert or just nothing?
+              // The user asked for "alert boxes ... not themed can u fix that".
+              // So I should replace "Success" alert too.
+              setTimeout(() => {
+                setAlertConfig({
+                  visible: true,
+                  title: "Success",
+                  message: "All your data has been converted to " + newCurrency,
+                  buttons: [{ text: "OK", style: 'default', onPress: hideAlert }]
+                });
+              }, 500);
             } catch (error) {
-              Alert.alert("Error", "Failed to convert data. Please try again.");
+              setTimeout(() => {
+                setAlertConfig({
+                  visible: true,
+                  title: "Error",
+                  message: "Failed to convert data. Please try again.",
+                  buttons: [{ text: "OK", style: 'default', onPress: hideAlert }]
+                });
+              }, 500);
               console.error(error);
             } finally {
               setLoading(false);
@@ -68,7 +99,7 @@ export default function ProfileScreen() {
           }
         }
       ]
-    );
+    });
   };
 
   const updateCurrencyOnly = async (newCurrency: string) => {
@@ -199,6 +230,13 @@ export default function ProfileScreen() {
         </View>
       )}
 
+      <ThemedAlert
+        visible={alertConfig.visible}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        buttons={alertConfig.buttons}
+        onDismiss={hideAlert}
+      />
     </View>
   );
 }

@@ -15,6 +15,7 @@ import {
   View
 } from 'react-native';
 
+import ThemedAlert from '@/components/ThemedAlert';
 import { useRouter } from 'expo-router';
 
 export default function BudgetCategories() {
@@ -68,6 +69,16 @@ export default function BudgetCategories() {
     setIsModalVisible(false);
   };
 
+  /* State for ThemedAlert */
+  const [alertConfig, setAlertConfig] = useState<{
+    visible: boolean;
+    title: string;
+    message?: string;
+    buttons?: any[];
+  }>({ visible: false, title: '' });
+
+  const hideAlert = () => setAlertConfig(prev => ({ ...prev, visible: false }));
+
   const handleEdit = (category: any) => {
     setEditingCategory(category.id);
     setFormData({
@@ -80,11 +91,12 @@ export default function BudgetCategories() {
   };
 
   const handleDelete = (id: string) => {
-    Alert.alert(
-      'Delete Category',
-      'Are you sure you want to delete this category?',
-      [
-        { text: 'Cancel', style: 'cancel' },
+    setAlertConfig({
+      visible: true,
+      title: 'Delete Category',
+      message: 'Are you sure you want to delete this category?',
+      buttons: [
+        { text: 'Cancel', style: 'cancel', onPress: hideAlert },
         {
           text: 'Delete',
           style: 'destructive',
@@ -94,10 +106,11 @@ export default function BudgetCategories() {
               resetForm();
               setIsModalVisible(false);
             }
+            hideAlert();
           }
         },
       ]
-    );
+    });
   };
 
   const resetForm = () => {
@@ -316,6 +329,14 @@ export default function BudgetCategories() {
           </View>
         </View>
       </Modal>
+
+      <ThemedAlert
+        visible={alertConfig.visible}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        buttons={alertConfig.buttons}
+        onDismiss={hideAlert}
+      />
     </View>
   );
 }
